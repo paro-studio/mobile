@@ -1,137 +1,257 @@
-import { FlashList } from '@shopify/flash-list';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { PromptCard } from '@/components/prompt-card';
-import { Screen, ScreenTitle } from '@/components/screen';
-import { FontSize, Fonts, Spacing } from '@/constants/theme';
+import { Message } from '@/components/message';
+import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
+import { Screen } from '@/components/screen';
+import { TagFilter } from '@/components/tag-filter';
+import { STANDARD_TAGS } from '@/constants/tags';
+import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { FEED_PAGE_SIZE, getFeedPage } from '@/services/prompts';
+import { FEED_PAGE_SIZE, getFeedPage, type FeedSort } from '@/services/prompts';
+
+const SORT_LABELS: Record<FeedSort, { tab: string; heading: string }> = {
+  newest: { tab: 'Newest', heading: 'Latest Prompts' },
+  most_copied: { tab: 'Most copied', heading: 'Most Copied' },
+  following: { tab: 'Following', heading: 'Following' },
+};
 
 /**
  * The feed. Public, no account needed, which is the single most important
  * difference from the website.
  *
- * Two column masonry with natural aspect ratios is the product's visual
- * signature and works better on a phone than on desktop, so it stays. CSS
- * columns do not exist here, so this is FlashList in masonry mode, which also
- * recycles views, and that matters for a long image feed.
+ * Laid out after parostudios.in on a phone: the logo bar, then a serif heading
+ * over a two column masonry with a 10pt gutter. Two column masonry with natural
+ * aspect ratios is the product's visual signature and works better on a phone
+ * than on desktop. CSS columns do not exist here, so this is FlashList in
+ * masonry mode, which also recycles views, and that matters for a long image
+ * feed.
  *
- * Sort and tag filters are not wired up yet.
+ * The tags and heading scroll with the list rather than sitting fixed, so the
+ * images get the whole screen once you start scrolling.
  */
 export default function FeedScreen() {
   const colors = useTheme();
+  const { user } = useAuth();
+  const [chosenSort, setSort] = useState<FeedSort>('newest');
+  const [tags, setTags] = useState<string[]>([]);
+
+  // Following only exists signed in. Signing out while on it falls back.
+  const sort = chosenSort === 'following' && !user ? 'newest' : chosenSort;
+  const sorts = (Object.keys(SORT_LABELS) as FeedSort[]).filter(
+    (option) => option !== 'following' || !!user
+  );
+
+  // A tag tapped on a prompt page arrives as ?tag=, and shows that tag alone.
+  // The param is cleared once applied, so tapping the same tag again works.
+  const { tag: tagParam } = useLocalSearchParams<{ tag?: string }>();
+  useEffect(() => {
+    if (!tagParam) return;
+    setTags([tagParam]);
+    router.setParams({ tag: undefined });
+  }, [tagParam]);
 
   const { data, isPending, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: ['prompts', 'feed', 'newest'],
-      queryFn: ({ pageParam }) => getFeedPage(pageParam),
+      queryKey: ['prompts', 'feed', sort, tags, user?.id],
+      queryFn: ({ pageParam }) => getFeedPage(pageParam, { sort, tags, viewerId: user?.id }),
       initialPageParam: 0,
       getNextPageParam: (lastPage, allPages) =>
         lastPage.length < FEED_PAGE_SIZE ? undefined : allPages.length,
     });
 
-  const prompts = data?.pages.flat() ?? [];
-
-  if (isPending) {
-    return (
-      <Screen>
-        <Header />
-        <View style={styles.centre}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      </Screen>
+  const toggleTag = (tag: string) =>
+    setTags((current) =>
+      current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag].sort()
     );
-  }
-
-  if (error) {
-    return (
-      <Screen>
-        <Header />
-        <View style={styles.centre}>
-          <Text style={[styles.body, { color: colors.foreground }]}>Could not load the feed.</Text>
-          <Text style={[styles.caption, { color: colors.mutedForeground }]}>{error.message}</Text>
-        </View>
-      </Screen>
-    );
-  }
 
   return (
     <Screen>
       <Header />
-      <FlashList
-        data={prompts}
-        masonry
-        numColumns={2}
-        optimizeItemArrangement
-        keyExtractor={(item) => item.id}
-        onRefresh={refetch}
+      <PromptGrid
+        prompts={data?.pages.flat() ?? []}
         refreshing={isRefetching}
+        onRefresh={refetch}
+        loadingMore={isFetchingNextPage}
         onEndReached={() => {
           if (hasNextPage && !isFetchingNextPage) fetchNextPage();
         }}
-        onEndReachedThreshold={0.8}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <Text style={[styles.body, { color: colors.mutedForeground }]}>No prompts yet.</Text>
-        }
-        ListFooterComponent={
-          isFetchingNextPage ? (
-            <View style={styles.footer}>
-              <ActivityIndicator color={colors.mutedForeground} />
+        header={
+          <View style={styles.listHeader}>
+            <TagFilter
+              tags={STANDARD_TAGS}
+              selected={tags}
+              onToggle={toggleTag}
+              onClear={() => setTags([])}
+            />
+            <View style={styles.sectionRow}>
+              <Text style={[styles.heading, { color: colors.foreground }]}>
+                {SORT_LABELS[sort].heading}
+              </Text>
+              <SortPicker options={sorts} value={sort} onChange={setSort} />
             </View>
-          ) : null
-        }
-        renderItem={({ item, index }) => (
-          <View style={index % 2 === 0 ? styles.columnLeft : styles.columnRight}>
-            <PromptCard prompt={item} />
           </View>
-        )}
+        }
+        empty={
+          isPending ? (
+            <GridSkeleton />
+          ) : error ? (
+            <Message
+              title="Could not load the feed"
+              body="Check your connection and pull down to try again."
+            />
+          ) : tags.length > 0 ? (
+            <Message
+              title="No prompts found"
+              body="Try other tags, or clear them to see everything."
+              action={{ label: 'Clear filters', onPress: () => setTags([]) }}
+            />
+          ) : sort === 'following' ? (
+            <Message
+              icon="people-outline"
+              title="Nothing here yet"
+              body="Follow creators from their profile, and their new prompts show up here."
+              action={{ label: 'Find creators', onPress: () => router.navigate('/search') }}
+            />
+          ) : (
+            <Message
+              title="No prompts yet"
+              body="Be the first to share your creative prompt and inspire the community."
+            />
+          )
+        }
       />
     </Screen>
   );
 }
 
+/** Logo and wordmark on the left, search on the right, like web's mobile navbar. */
 function Header() {
+  const colors = useTheme();
+
   return (
-    <View style={styles.header}>
-      <ScreenTitle>PARO</ScreenTitle>
+    <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <View style={styles.brand} accessibilityRole="header" accessibilityLabel="Paro">
+        <Image source={require('@/assets/images/logo.webp')} style={styles.logo} contentFit="contain" />
+        <Text style={[styles.wordmark, { color: colors.foreground }]}>PARO</Text>
+      </View>
+
+      <Pressable
+        onPress={() => router.navigate('/search')}
+        style={({ pressed }) => [
+          styles.iconButton,
+          { backgroundColor: pressed ? colors.secondary : 'transparent' },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Search">
+        <Ionicons name="search-outline" size={20} color={colors.foreground} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** Web's desktop sort buttons: plain text, the active one on a secondary fill. */
+function SortPicker({
+  options,
+  value,
+  onChange,
+}: {
+  options: FeedSort[];
+  value: FeedSort;
+  onChange: (sort: FeedSort) => void;
+}) {
+  const colors = useTheme();
+
+  return (
+    <View style={styles.sortRow}>
+      {options.map((option) => {
+        const active = option === value;
+        return (
+          <Pressable
+            key={option}
+            onPress={() => onChange(option)}
+            hitSlop={{ top: 10, bottom: 10 }}
+            style={[styles.sortOption, active && { backgroundColor: colors.secondary }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}>
+            <Text
+              style={[
+                styles.sortLabel,
+                { color: active ? colors.foreground : colors.mutedForeground },
+              ]}>
+              {SORT_LABELS[option].tab}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 56,
+    paddingLeft: Spacing.sm,
+    paddingRight: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  centre: {
-    flex: 1,
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logo: {
+    width: 40,
+    height: 40,
+  },
+  wordmark: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.lg,
+    letterSpacing: -0.3,
+  },
+  iconButton: {
+    width: TouchTarget,
+    height: TouchTarget,
+    borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  listHeader: {
+    paddingTop: Spacing.base,
+    gap: Spacing.base,
+    paddingBottom: Spacing.base,
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: GUTTER,
   },
-  list: {
-    paddingHorizontal: Spacing.md,
+  heading: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.lg,
+    letterSpacing: -0.4,
+    flexShrink: 1,
   },
-  columnLeft: {
-    paddingRight: Spacing.xs,
+  sortRow: {
+    flexDirection: 'row',
+    gap: 2,
   },
-  columnRight: {
-    paddingLeft: Spacing.xs,
+  sortOption: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.sm,
   },
-  footer: {
-    paddingVertical: Spacing.base,
-  },
-  body: {
-    fontFamily: Fonts.sans,
-    fontSize: FontSize.base,
-    textAlign: 'center',
-  },
-  caption: {
+  sortLabel: {
     fontFamily: Fonts.sans,
     fontSize: FontSize.sm,
-    textAlign: 'center',
   },
 });

@@ -6,7 +6,7 @@ import { FontSize, Fonts, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Five tabs, from section 3 of the product spec. Five is the most a tab bar can
+ * Five tabs. Five is the most a tab bar can
  * hold and stay scannable, and Paro has exactly five things worth a permanent
  * place.
  *
