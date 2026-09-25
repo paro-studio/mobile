@@ -1,5 +1,165 @@
-import { NotBuiltYet } from '@/components/screen';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
+import { GoogleSignInButton } from '@/components/google-sign-in';
+import { Message } from '@/components/message';
+import { PromptForm, type PromptFormValues } from '@/components/prompt-form';
+import { Screen, ScreenTitle } from '@/components/screen';
+import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/hooks/use-auth';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  createPrompt,
+  DAILY_UPLOAD_LIMIT,
+  DailyLimitError,
+  getUploadsLeft,
+} from '@/services/prompts';
+import { clearDraft } from '@/lib/drafts';
+import { deletePromptImage, uploadPromptImage } from '@/services/storage';
+
+/**
+ * Post a prompt.
+ *
+ * The order matters: upload the image, create the prompt
+ * straight away, and delete the image if creating the prompt fails. Prompt
+ * images are capped at the user's prompt count plus 5, so orphaned files from
+ * failed attempts would soon block uploads altogether.
+ */
 export default function CreateScreen() {
-  return <NotBuiltYet screen="Create" />;
+  const { user, profile } = useAuth();
+
+  return (
+    <Screen>
+      <View style={styles.header}>
+        <ScreenTitle>Create</ScreenTitle>
+      </View>
+      {user ? (
+        profile ? (
+          <CreateForm userId={user.id} verified={profile.verified} />
+        ) : (
+          <ActivityIndicator style={styles.loading} />
+        )
+      ) : (
+        <Message
+          icon="add-circle-outline"
+          title="Share your own prompts"
+          body="Sign in to post the images you made and the prompts behind them.">
+          <GoogleSignInButton />
+        </Message>
+      )}
+    </Screen>
+  );
 }
+
+function CreateForm({ userId, verified }: { userId: string; verified: boolean }) {
+  const queryClient = useQueryClient();
+  // Remounting the form is the simplest way to clear it after a post.
+  const [formKey, setFormKey] = useState(0);
+
+  const allowance = useQuery({
+    queryKey: ['uploads-left', userId],
+    queryFn: () => getUploadsLeft(userId, verified),
+  });
+
+  const post = useMutation({
+    mutationFn: async ({ image, ...draft }: PromptFormValues) => {
+      const imageUrl = await uploadPromptImage(userId, image!);
+      try {
+        return await createPrompt(userId, { ...draft, imageUrl });
+      } catch (error) {
+        await deletePromptImage(imageUrl);
+        throw error;
+      }
+    },
+    onSuccess: async (id) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Before the form remounts, or it would load the draft straight back.
+      await clearDraft(userId);
+      for (const queryKey of [['prompts', 'feed'], ['creator-prompts', userId], ['creator', userId]]) {
+        queryClient.invalidateQueries({ queryKey });
+      }
+      setFormKey((key) => key + 1);
+      router.push({ pathname: '/prompt/[id]', params: { id } });
+    },
+    onError: (error) => {
+      console.warn('Post failed', JSON.stringify(error), error);
+      Alert.alert(
+        error instanceof DailyLimitError ? 'Daily limit reached' : 'Could not post',
+        error instanceof DailyLimitError
+          ? error.message
+          : __DEV__
+            ? `${error.message}`
+            : 'Something went wrong. Check your connection and try again.'
+      );
+    },
+    // Whatever happened, the count may have moved.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['uploads-left', userId] }),
+  });
+
+  if (allowance.data === 0) {
+    return (
+      <Message
+        icon="time-outline"
+        title="Daily limit reached"
+        body={`You've posted ${DAILY_UPLOAD_LIMIT} prompts today. You can post again after midnight UTC. Deleting a prompt does not give the slot back.`}
+      />
+    );
+  }
+
+  return (
+    <PromptForm
+      key={formKey}
+      draftFor={userId}
+      submitLabel="Post prompt"
+      busy={post.isPending}
+      onSubmit={(values) => post.mutate(values)}
+      notice={<Allowance left={allowance.data} />}
+    />
+  );
+}
+
+function Allowance({ left }: { left: number | undefined }) {
+  const colors = useTheme();
+  if (left === undefined) return null;
+
+  return (
+    <View style={[styles.allowance, { backgroundColor: colors.secondary }]}>
+      <Ionicons
+        name={left === Infinity ? 'checkmark-circle' : 'time-outline'}
+        size={16}
+        color={left === Infinity ? '#0095F6' : colors.mutedForeground}
+      />
+      <Text style={[styles.allowanceText, { color: colors.secondaryForeground }]}>
+        {left === Infinity
+          ? 'Verified creator, no daily limit'
+          : `${left} of ${DAILY_UPLOAD_LIMIT} posts left today`}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    marginTop: Spacing.xxl,
+  },
+  header: {
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.md,
+  },
+  allowance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.base,
+  },
+  allowanceText: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+  },
+});
