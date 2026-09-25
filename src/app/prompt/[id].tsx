@@ -1,0 +1,719 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/button';
+import { FloatingBack } from '@/components/floating-back';
+import { ToolBadge } from '@/components/tool-badge';
+import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { useAuth } from '@/hooks/use-auth';
+import { useCreator, usePromptSocial } from '@/hooks/use-social';
+import { useTheme } from '@/hooks/use-theme';
+import { sharePrompt } from '@/lib/share';
+import { trackView } from '@/lib/view-tracking';
+import { deletePrompt, getPrompt, getPromptText, recordCopy, type FeedPrompt } from '@/services/prompts';
+import { deletePromptImage } from '@/services/storage';
+import type { PromptSocial } from '@/services/social';
+
+/** Tall images would push everything else off screen, wide ones look like a strip. */
+const MIN_RATIO = 0.66;
+const MAX_RATIO = 1.5;
+
+/** Every list of cards the prompt could have been opened from. */
+const CARD_LISTS = [['prompts', 'feed'], ['creator-prompts'], ['library'], ['search']];
+
+/**
+ * Anything a list already loaded for this prompt, so the page opens with the
+ * image and title in place instead of a skeleton.
+ */
+function fromListCache(queryClient: QueryClient, id: string): FeedPrompt | undefined {
+  for (const queryKey of CARD_LISTS) {
+    for (const [, data] of queryClient.getQueriesData<InfiniteData<FeedPrompt[]>>({ queryKey })) {
+      const match = data?.pages.flat().find((prompt) => prompt.id === id);
+      if (match) return match;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The prompt page. Public to
+ * everyone, and it never shows the prompt text. The text is fetched only when
+ * a signed in user taps Copy, and only reaches the clipboard.
+ *
+ * Copy, like, save and share are pinned to the bottom so they are always under
+ * the thumb, whatever the scroll position. Every action that needs an account
+ * opens the sign in sheet when signed out.
+ */
+export default function PromptScreen() {
+  const colors = useTheme();
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const { data, error, refetch } = useQuery({
+    queryKey: ['prompt', id],
+    queryFn: () => getPrompt(id),
+    placeholderData: () => fromListCache(queryClient, id),
+  });
+  // Offline the request fails, and React Query drops the placeholder with it.
+  // A saved prompt is still in the Library cache, so keep showing that copy.
+  const prompt = data ?? (error ? fromListCache(queryClient, id) : undefined);
+  const { social, toggleLike, toggleSave, rate } = usePromptSocial(id);
+
+  useEffect(() => {
+    trackView(id);
+  }, [id]);
+
+  const [aspectRatio, setAspectRatio] = useState(0.8);
+  const [justCopied, setJustCopied] = useState(false);
+
+  if (prompt === null) {
+    return (
+      <Problem
+        title="This prompt is no longer available"
+        action={{ label: 'Back to feed', onPress: () => router.navigate('/') }}
+      />
+    );
+  }
+
+  if (!prompt) {
+    return error ? (
+      <Problem
+        title="Could not load this prompt"
+        body="Check your connection and try again."
+        action={{ label: 'Try again', onPress: () => refetch() }}
+      />
+    ) : (
+      <PromptSkeleton />
+    );
+  }
+
+  const isOwn = user?.id === prompt.userId;
+
+  const openViewer = () =>
+    router.push({ pathname: '/viewer', params: { uri: prompt.imageUrl, title: prompt.title } });
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={{ paddingBottom: Spacing.xl }}>
+        <Pressable
+          onPress={openViewer}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={`${prompt.title}, open image`}>
+          <Image
+            source={{ uri: prompt.imageUrl }}
+            style={[
+              styles.image,
+              {
+                aspectRatio: Math.min(Math.max(aspectRatio, MIN_RATIO), MAX_RATIO),
+                backgroundColor: colors.secondary,
+              },
+            ]}
+            contentFit="cover"
+            transition={150}
+            onLoad={({ source }) => {
+              if (source?.width && source?.height) setAspectRatio(source.width / source.height);
+            }}
+          />
+        </Pressable>
+
+        <View style={styles.body}>
+          <Text style={[styles.title, { color: colors.foreground }]}>{prompt.title}</Text>
+
+          {prompt.creator && <CreatorRow userId={prompt.userId} creator={prompt.creator} />}
+
+          <View style={styles.metaRow}>
+            <ToolBadge tool={prompt.aiTool} color={colors.foreground} />
+          </View>
+
+          <Stats prompt={prompt} social={social} />
+
+          {prompt.tags.length > 0 && (
+            <View style={styles.tags}>
+              {prompt.tags.map((tag) => (
+                <Pressable
+                  key={tag}
+                  onPress={() => router.navigate({ pathname: '/', params: { tag } })}
+                  hitSlop={{ top: 6, bottom: 6 }}
+                  style={[styles.tag, { backgroundColor: colors.secondary }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show prompts tagged ${tag}`}>
+                  <Text style={[styles.tagLabel, { color: colors.secondaryForeground }]}>{tag}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {!isOwn && social && <Rating social={social} onRate={rate} justCopied={justCopied} />}
+        </View>
+      </ScrollView>
+
+      <FloatingBack />
+      <MoreMenu prompt={prompt} isOwn={isOwn} />
+
+      <ActionBar
+        prompt={prompt}
+        social={social}
+        onLike={toggleLike}
+        onSave={toggleSave}
+        onCopied={() => setJustCopied(true)}
+        bottomInset={insets.bottom}
+      />
+    </View>
+  );
+}
+
+/**
+ * The ⋯ menu, top right. Your own prompt: Edit or Delete. Anyone else's:
+ * Report, which needs an account like every other action.
+ *
+ * Delete removes the row first and the image only once that has worked, so a
+ * blocked delete never leaves a prompt without its picture.
+ */
+function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  const remove = async () => {
+    try {
+      await deletePrompt(prompt.id);
+    } catch {
+      Alert.alert('Could not delete', 'Something went wrong. Please try again.');
+      return;
+    }
+    await deletePromptImage(prompt.imageUrl);
+    for (const queryKey of [['prompts', 'feed'], ['creator-prompts'], ['creator', prompt.userId], ['library']]) {
+      queryClient.invalidateQueries({ queryKey });
+    }
+    queryClient.removeQueries({ queryKey: ['prompt', prompt.id] });
+    router.canGoBack() ? router.back() : router.navigate('/');
+  };
+
+  const confirmDelete = () =>
+    Alert.alert('Delete this prompt?', 'This permanently deletes the prompt and its image.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: remove },
+    ]);
+
+  const open = () => {
+    if (isOwn) {
+      Alert.alert(prompt.title, undefined, [
+        {
+          text: 'Edit',
+          onPress: () => router.push({ pathname: '/edit-prompt/[id]', params: { id: prompt.id } }),
+        },
+        { text: 'Delete', style: 'destructive', onPress: confirmDelete },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    } else {
+      Alert.alert(prompt.title, undefined, [
+        {
+          text: 'Report',
+          style: 'destructive',
+          onPress: () =>
+            user
+              ? router.push({ pathname: '/report/[id]', params: { id: prompt.id } })
+              : router.push({ pathname: '/sign-in', params: { reason: 'report' } }),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    }
+  };
+
+  return (
+    <Pressable
+      onPress={open}
+      style={[styles.more, { top: insets.top + Spacing.sm }]}
+      accessibilityRole="button"
+      accessibilityLabel="More options">
+      <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+    </Pressable>
+  );
+}
+
+/** Tapping the creator opens their profile. Follow sits on the right, except on your own. */
+function CreatorRow({ userId, creator }: { userId: string; creator: NonNullable<FeedPrompt['creator']> }) {
+  const colors = useTheme();
+  const { creator: full, isOwn, toggleFollow } = useCreator(userId);
+  const following = full?.followedByViewer ?? false;
+
+  return (
+    <View style={styles.creator}>
+      <Pressable
+        onPress={() => router.push({ pathname: '/profile/[id]', params: { id: userId } })}
+        style={styles.creatorLink}
+        accessibilityRole="link"
+        accessibilityLabel={`${creator.displayName}, open profile`}>
+        {creator.avatarUrl ? (
+          <Image source={{ uri: creator.avatarUrl }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: colors.secondary }]}>
+            <Text style={[styles.initial, { color: colors.secondaryForeground }]}>
+              {creator.displayName.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+        )}
+        <View style={styles.creatorText}>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+              {creator.displayName}
+            </Text>
+            {creator.verified && <Ionicons name="checkmark-circle" size={14} color="#0095F6" />}
+          </View>
+          {creator.username && (
+            <Text style={[styles.small, { color: colors.mutedForeground }]}>@{creator.username}</Text>
+          )}
+        </View>
+      </Pressable>
+
+      {!isOwn && (
+        <Pressable
+          onPress={toggleFollow}
+          style={[
+            styles.followButton,
+            following
+              ? { borderColor: colors.border, borderWidth: 1 }
+              : { backgroundColor: colors.primary },
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: following }}>
+          <Text
+            style={[
+              styles.followLabel,
+              { color: following ? colors.foreground : colors.primaryForeground },
+            ]}>
+            {following ? 'Following' : 'Follow'}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function Stats({ prompt, social }: { prompt: FeedPrompt; social: PromptSocial | undefined }) {
+  const colors = useTheme();
+
+  return (
+    <View style={styles.metaRow}>
+      <Stat icon="eye-outline" value={prompt.viewCount} label="views" />
+      <Stat icon="copy-outline" value={prompt.copyCount} label="copies" />
+      {social && <Stat icon="heart-outline" value={social.likeCount} label="likes" />}
+      {social &&
+        (social.ratingAverage !== null ? (
+          <View
+            style={styles.stat}
+            accessibilityLabel={`Rated ${social.ratingAverage.toFixed(1)} out of 5 by ${social.ratingCount}`}>
+            <Ionicons name="star" size={13} color={colors.gold} />
+            <Text style={[styles.small, styles.number, { color: colors.gold }]}>
+              {social.ratingAverage.toFixed(1)}
+            </Text>
+            <Text style={[styles.small, { color: colors.mutedForeground }]}>({social.ratingCount})</Text>
+          </View>
+        ) : (
+          <Text style={[styles.small, { color: colors.mutedForeground }]}>Not rated</Text>
+        ))}
+    </View>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; value: number; label: string }) {
+  const colors = useTheme();
+
+  return (
+    <View style={styles.stat} accessibilityLabel={`${value} ${label}`}>
+      <Ionicons name={icon} size={13} color={colors.mutedForeground} />
+      <Text style={[styles.small, styles.number, { color: colors.mutedForeground }]}>
+        {value.toLocaleString()}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * "Does this prompt work?", web's Prompt Accuracy Rating. Nothing on web ever
+ * asks for a rating, which is why most prompts read "Not rated", so after a
+ * copy the line underneath asks directly.
+ */
+function Rating({
+  social,
+  onRate,
+  justCopied,
+}: {
+  social: PromptSocial;
+  onRate: (rating: number) => void;
+  justCopied: boolean;
+}) {
+  const colors = useTheme();
+  const mine = social.myRating;
+
+  const hint = mine
+    ? `You rated it ${mine} out of 5. Tap to change.`
+    : justCopied
+      ? 'Copied. Once you have tried it, rate how well it worked.'
+      : 'Rate how closely the result matched the image.';
+
+  return (
+    <View style={[styles.rating, { borderColor: colors.border }]}>
+      <Text style={[styles.ratingTitle, { color: colors.foreground }]}>Does this prompt work?</Text>
+      <View style={styles.stars}>
+        {[1, 2, 3, 4, 5].map((value) => (
+          <Pressable
+            key={value}
+            onPress={() => onRate(value)}
+            hitSlop={4}
+            style={styles.star}
+            accessibilityRole="button"
+            accessibilityLabel={`Rate ${value} out of 5`}
+            accessibilityState={{ selected: mine === value }}>
+            <Ionicons
+              name={mine && value <= mine ? 'star' : 'star-outline'}
+              size={28}
+              color={mine && value <= mine ? colors.gold : colors.mutedForeground}
+            />
+          </Pressable>
+        ))}
+      </View>
+      <Text style={[styles.small, { color: justCopied && !mine ? colors.foreground : colors.mutedForeground }]}>
+        {hint}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Copy, like, save and share, pinned to the bottom.
+ *
+ * Copy: signed out it opens the sign in sheet, since the
+ * database will not hand over the text to anyone else. Signed in it fetches
+ * the text, puts it on the clipboard, buzzes, reads "Copied" for a moment and
+ * counts the copy. The text is never kept in state or shown.
+ */
+function ActionBar({
+  prompt,
+  social,
+  onLike,
+  onSave,
+  onCopied,
+  bottomInset,
+}: {
+  prompt: FeedPrompt;
+  social: PromptSocial | undefined;
+  onLike: () => void;
+  onSave: () => void;
+  onCopied: () => void;
+  bottomInset: number;
+}) {
+  const colors = useTheme();
+  const { user } = useAuth();
+  const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
+  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(resetTimer.current), []);
+
+  const copy = async () => {
+    if (!user) {
+      router.push({ pathname: '/sign-in', params: { reason: 'copy' } });
+      return;
+    }
+
+    setCopyState('copying');
+    try {
+      await Clipboard.setStringAsync(await getPromptText(prompt.id));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      recordCopy(prompt.id);
+      setCopyState('copied');
+      onCopied();
+      resetTimer.current = setTimeout(() => setCopyState('idle'), 1500);
+    } catch (error) {
+      console.warn('Copy failed', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Could not copy', 'Check your connection and try again.');
+      setCopyState('idle');
+    }
+  };
+
+  const share = () =>
+    sharePrompt({ id: prompt.id, title: prompt.title }).catch((error) =>
+      console.warn('Share failed', error)
+    );
+
+  const liked = social?.liked ?? false;
+  const saved = social?.saved ?? false;
+
+  return (
+    <View
+      style={[
+        styles.actionBar,
+        {
+          backgroundColor: colors.background,
+          borderTopColor: colors.border,
+          paddingBottom: bottomInset + Spacing.sm,
+        },
+      ]}>
+      <View style={styles.flex}>
+        <Button
+          label={copyState === 'copied' ? 'Copied' : 'Copy prompt'}
+          icon={copyState === 'copied' ? 'checkmark' : 'copy-outline'}
+          onPress={copy}
+          loading={copyState === 'copying'}
+        />
+      </View>
+      <IconButton
+        icon={liked ? 'heart' : 'heart-outline'}
+        color={liked ? colors.destructive : colors.foreground}
+        label={liked ? 'Unlike' : 'Like'}
+        onPress={onLike}
+      />
+      <IconButton
+        icon={saved ? 'bookmark' : 'bookmark-outline'}
+        color={saved ? colors.gold : colors.foreground}
+        label={saved ? 'Remove from saved' : 'Save'}
+        onPress={onSave}
+      />
+      <IconButton icon="share-outline" color={colors.foreground} label="Share" onPress={share} />
+    </View>
+  );
+}
+
+function IconButton({
+  icon,
+  color,
+  label,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useTheme();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.squareButton,
+        { borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}>
+      <Ionicons name={icon} size={20} color={color} />
+    </Pressable>
+  );
+}
+
+/** Image block, three text lines and a stat row. */
+function PromptSkeleton() {
+  const colors = useTheme();
+  const block = { backgroundColor: colors.secondary };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <View style={[styles.image, block, { aspectRatio: 0.8 }]} />
+      <View style={[styles.body, { gap: Spacing.md }]}>
+        <View style={[styles.line, block, { width: '80%', height: 20 }]} />
+        <View style={[styles.line, block, { width: '45%' }]} />
+        <View style={[styles.line, block, { width: '60%' }]} />
+      </View>
+      <FloatingBack />
+    </View>
+  );
+}
+
+function Problem({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body?: string;
+  action: { label: string; onPress: () => void };
+}) {
+  const colors = useTheme();
+
+  return (
+    <View style={[styles.screen, styles.problem, { backgroundColor: colors.background }]}>
+      <Text style={[styles.problemTitle, { color: colors.foreground }]}>{title}</Text>
+      {body && <Text style={[styles.small, { color: colors.mutedForeground }]}>{body}</Text>}
+      <View style={styles.problemAction}>
+        <Button label={action.label} variant="outline" onPress={action.onPress} />
+      </View>
+      <FloatingBack />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  image: {
+    width: '100%',
+  },
+  body: {
+    padding: Spacing.base,
+    gap: Spacing.base,
+  },
+  title: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.xl,
+    lineHeight: 30,
+    letterSpacing: -0.4,
+  },
+  creator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  creatorLink: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.pill,
+  },
+  avatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initial: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.md,
+  },
+  creatorText: {
+    flex: 1,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  name: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: FontSize.base,
+    flexShrink: 1,
+  },
+  followButton: {
+    minHeight: 34,
+    paddingHorizontal: Spacing.base,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  followLabel: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: FontSize.sm,
+  },
+  small: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+  },
+  number: {
+    fontVariant: ['tabular-nums'],
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: Spacing.md,
+    rowGap: Spacing.xs,
+  },
+  stat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  tag: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+  },
+  tagLabel: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+  },
+  rating: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.base,
+    gap: Spacing.sm,
+  },
+  ratingTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.md,
+  },
+  stars: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  star: {
+    width: TouchTarget,
+    height: TouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBar: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  more: {
+    position: 'absolute',
+    right: Spacing.base,
+    width: TouchTarget,
+    height: TouchTarget,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  squareButton: {
+    width: TouchTarget,
+    height: TouchTarget,
+    borderRadius: Radius.base,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  line: {
+    height: 12,
+    borderRadius: Radius.sm,
+  },
+  problem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.xl,
+  },
+  problemTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.lg,
+    textAlign: 'center',
+  },
+  problemAction: {
+    marginTop: Spacing.base,
+    alignSelf: 'stretch',
+  },
+});
