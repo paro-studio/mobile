@@ -1,0 +1,229 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { Message } from '@/components/message';
+import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
+import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useCreator } from '@/hooks/use-social';
+import { useTheme } from '@/hooks/use-theme';
+import { FEED_PAGE_SIZE, getCreatorPromptsPage } from '@/services/prompts';
+import type { Creator } from '@/services/profiles';
+
+const AVATAR = 84;
+
+/**
+ * A profile: banner, avatar, name, bio, counts, follow, then their prompts in
+ * the same grid as the feed. Public, like web. Used for creator pages and for
+ * the user's own profile on the You tab.
+ *
+ * `ownAction` is what sits where Follow would on your own profile, since you
+ * cannot follow yourself (the database refuses it).
+ */
+export function ProfileView({ userId, ownAction }: { userId: string; ownAction?: ReactNode }) {
+  const { creator, isPending, error, refetch, isOwn, toggleFollow } = useCreator(userId);
+
+  const prompts = useInfiniteQuery({
+    queryKey: ['creator-prompts', userId],
+    queryFn: ({ pageParam }) => getCreatorPromptsPage(userId, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length < FEED_PAGE_SIZE ? undefined : allPages.length,
+  });
+
+  if (creator === null) {
+    return <Message title="Profile not found" body="This account may have been deleted." />;
+  }
+
+  if (!creator) {
+    return isPending ? (
+      <GridSkeleton />
+    ) : (
+      <Message
+        title="Could not load this profile"
+        body="Check your connection and try again."
+        action={{ label: 'Try again', onPress: () => refetch() }}
+      />
+    );
+  }
+
+  return (
+    <PromptGrid
+      prompts={prompts.data?.pages.flat() ?? []}
+      refreshing={prompts.isRefetching}
+      onRefresh={() => {
+        refetch();
+        prompts.refetch();
+      }}
+      loadingMore={prompts.isFetchingNextPage}
+      onEndReached={() => {
+        if (prompts.hasNextPage && !prompts.isFetchingNextPage) prompts.fetchNextPage();
+      }}
+      header={
+        <ProfileHeader
+          creator={creator}
+          action={
+            isOwn ? (
+              ownAction
+            ) : (
+              <Button
+                label={creator.followedByViewer ? 'Following' : 'Follow'}
+                variant={creator.followedByViewer ? 'outline' : 'primary'}
+                onPress={toggleFollow}
+              />
+            )
+          }
+        />
+      }
+      empty={
+        prompts.isPending ? (
+          <GridSkeleton />
+        ) : (
+          <Message
+            icon="images-outline"
+            title="No prompts yet"
+            body={isOwn ? 'Prompts you post show up here.' : 'Nothing posted so far.'}
+          />
+        )
+      }
+    />
+  );
+}
+
+function ProfileHeader({ creator, action }: { creator: Creator; action?: ReactNode }) {
+  const colors = useTheme();
+
+  return (
+    <View>
+      {creator.coverUrl ? (
+        <Image source={{ uri: creator.coverUrl }} style={styles.cover} contentFit="cover" />
+      ) : (
+        <View style={[styles.cover, { backgroundColor: colors.secondary }]} />
+      )}
+
+      <View style={styles.body}>
+        {creator.avatarUrl ? (
+          <Image
+            source={{ uri: creator.avatarUrl }}
+            style={[styles.avatar, { borderColor: colors.background }]}
+          />
+        ) : (
+          <View
+            style={[
+              styles.avatar,
+              styles.avatarFallback,
+              { borderColor: colors.background, backgroundColor: colors.muted },
+            ]}>
+            <Text style={[styles.initial, { color: colors.secondaryForeground }]}>
+              {creator.displayName.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.nameRow}>
+          <Text style={[styles.name, { color: colors.foreground }]}>{creator.displayName}</Text>
+          {creator.verified && <Ionicons name="checkmark-circle" size={18} color="#0095F6" />}
+        </View>
+        {creator.username && (
+          <Text style={[styles.small, { color: colors.mutedForeground }]}>@{creator.username}</Text>
+        )}
+
+        {creator.bio && <Text style={[styles.bio, { color: colors.foreground }]}>{creator.bio}</Text>}
+
+        <View style={styles.stats}>
+          <Count value={creator.promptCount} label={creator.promptCount === 1 ? 'prompt' : 'prompts'} />
+          <Count
+            value={creator.followerCount}
+            label={creator.followerCount === 1 ? 'follower' : 'followers'}
+          />
+          <Count value={creator.followingCount} label="following" />
+        </View>
+
+        {action && <View style={styles.action}>{action}</View>}
+      </View>
+
+      <Text style={[styles.section, { color: colors.foreground }]}>Prompts</Text>
+    </View>
+  );
+}
+
+function Count({ value, label }: { value: number; label: string }) {
+  const colors = useTheme();
+
+  return (
+    <Text style={[styles.small, { color: colors.mutedForeground }]}>
+      <Text style={[styles.countValue, { color: colors.foreground }]}>{value.toLocaleString()}</Text>{' '}
+      {label}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  cover: {
+    width: '100%',
+    height: 128,
+  },
+  body: {
+    paddingHorizontal: GUTTER,
+    gap: Spacing.xs,
+  },
+  avatar: {
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: Radius.pill,
+    borderWidth: 3,
+    marginTop: -AVATAR / 2,
+    marginBottom: Spacing.sm,
+  },
+  avatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initial: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.xxl,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  name: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.xl,
+    letterSpacing: -0.4,
+    flexShrink: 1,
+  },
+  small: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+  },
+  bio: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.base,
+    lineHeight: 21,
+    marginTop: Spacing.sm,
+  },
+  stats: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: Spacing.base,
+    marginTop: Spacing.sm,
+  },
+  countValue: {
+    fontFamily: Fonts.sansSemibold,
+  },
+  action: {
+    marginTop: Spacing.base,
+  },
+  section: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.lg,
+    paddingHorizontal: GUTTER,
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.base,
+  },
+});

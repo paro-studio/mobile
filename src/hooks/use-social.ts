@@ -1,0 +1,187 @@
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import { Alert } from 'react-native';
+
+import { useAuth } from '@/hooks/use-auth';
+import { getCreator, type Creator } from '@/services/profiles';
+import {
+  getPromptSocial,
+  setFollow,
+  setLike,
+  setRating,
+  setSave,
+  type PromptSocial,
+} from '@/services/social';
+
+type SignInReason = 'like' | 'save' | 'follow' | 'rate';
+
+/**
+ * How every social tap behaves:
+ *
+ * - Signed out, it opens the sign in sheet and changes nothing
+ * - The screen changes at once (onMutate), before the request
+ * - The request sends the state the user can see they asked for, never "flip"
+ * - Taps on the same thing share a scope, so their requests run one at a time
+ *   in the order tapped. Two quick taps cannot land in the wrong order
+ * - When the last of those requests settles, the screen reloads what the
+ *   server says. A failure therefore puts back the true state, without a
+ *   snapshot rollback that could undo another tap that did succeed
+ */
+function useSocialMutation<TVars>({
+  key,
+  queryKey,
+  reason,
+  mutationFn,
+  optimistic,
+  alsoInvalidate = [],
+  failure,
+  haptic,
+}: {
+  key: QueryKey;
+  queryKey: QueryKey;
+  reason: SignInReason;
+  mutationFn: (userId: string, vars: TVars) => Promise<void>;
+  optimistic: (vars: TVars) => void;
+  alsoInvalidate?: QueryKey[];
+  failure: string;
+  /** Like light, save medium, rating a selection tick. */
+  haptic: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  const mutation = useMutation({
+    mutationKey: key,
+    scope: { id: JSON.stringify(key) },
+    mutationFn: (vars: TVars) => mutationFn(user!.id, vars),
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey });
+      optimistic(vars);
+    },
+    onError: () => Alert.alert('Something went wrong', failure),
+    onSettled: () => {
+      // 1 is this mutation itself. Anything more is still queued behind it.
+      if (queryClient.isMutating({ mutationKey: key }) > 1) return;
+      queryClient.invalidateQueries({ queryKey });
+      for (const other of alsoInvalidate) queryClient.invalidateQueries({ queryKey: other });
+    },
+  });
+
+  return (vars: TVars) => {
+    if (!user) {
+      router.push({ pathname: '/sign-in', params: { reason } });
+      return;
+    }
+    haptic();
+    mutation.mutate(vars);
+  };
+}
+
+/** Likes, save state and rating for one prompt, with the actions to change them. */
+export function usePromptSocial(promptId: string) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const queryKey = ['prompt-social', promptId, user?.id];
+
+  const query = useQuery({
+    queryKey,
+    queryFn: () => getPromptSocial(promptId, user?.id),
+  });
+
+  const update = (change: (old: PromptSocial) => PromptSocial) =>
+    queryClient.setQueryData<PromptSocial>(queryKey, (old) => old && change(old));
+
+  const setLiked = useSocialMutation({
+    key: ['like', promptId],
+    queryKey,
+    reason: 'like',
+    mutationFn: (userId, active: boolean) => setLike(userId, promptId, active),
+    optimistic: (active) =>
+      update((old) =>
+        old.liked === active
+          ? old
+          : { ...old, liked: active, likeCount: Math.max(0, old.likeCount + (active ? 1 : -1)) }
+      ),
+    alsoInvalidate: [['library', 'liked']],
+    failure: 'Your like could not be saved. Please try again.',
+    haptic: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+  });
+
+  const setSaved = useSocialMutation({
+    key: ['save', promptId],
+    queryKey,
+    reason: 'save',
+    mutationFn: (userId, active: boolean) => setSave(userId, promptId, active),
+    optimistic: (active) => update((old) => ({ ...old, saved: active })),
+    alsoInvalidate: [['library', 'saved']],
+    failure: 'The prompt could not be saved. Please try again.',
+    haptic: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+  });
+
+  const rate = useSocialMutation({
+    key: ['rate', promptId],
+    queryKey,
+    reason: 'rate',
+    mutationFn: (userId, rating: number) => setRating(userId, promptId, rating),
+    optimistic: (rating) =>
+      update((old) => {
+        const sum = (old.ratingAverage ?? 0) * old.ratingCount;
+        const count = old.myRating === null ? old.ratingCount + 1 : old.ratingCount;
+        const newSum = sum - (old.myRating ?? 0) + rating;
+        return { ...old, myRating: rating, ratingCount: count, ratingAverage: newSum / count };
+      }),
+    failure: 'Your rating could not be saved. Please try again.',
+    haptic: () => Haptics.selectionAsync(),
+  });
+
+  const data = query.data;
+
+  return {
+    social: data,
+    toggleLike: () => data && setLiked(!data.liked),
+    toggleSave: () => data && setSaved(!data.saved),
+    rate,
+  };
+}
+
+/** A creator's profile and counts, with follow. */
+export function useCreator(userId: string) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const queryKey = ['creator', userId, user?.id];
+
+  const query = useQuery({
+    queryKey,
+    queryFn: () => getCreator(userId, user?.id),
+  });
+
+  const setFollowing = useSocialMutation({
+    key: ['follow', userId],
+    queryKey,
+    reason: 'follow',
+    mutationFn: (viewerId, active: boolean) => setFollow(viewerId, userId, active),
+    optimistic: (active) =>
+      queryClient.setQueryData<Creator | null>(queryKey, (old) =>
+        !old || old.followedByViewer === active
+          ? old
+          : {
+              ...old,
+              followedByViewer: active,
+              followerCount: Math.max(0, old.followerCount + (active ? 1 : -1)),
+            }
+      ),
+    alsoInvalidate: [['prompts', 'feed', 'following']],
+    failure: 'The follow could not be saved. Please try again.',
+    haptic: () => Haptics.selectionAsync(),
+  });
+
+  const creator = query.data;
+
+  return {
+    ...query,
+    creator,
+    isOwn: !!user && user.id === userId,
+    toggleFollow: () => creator && setFollowing(!creator.followedByViewer),
+  };
+}
