@@ -9,7 +9,9 @@
  * 1. `primary` flips meaning between themes. Charcoal on light, gold on dark.
  *    Never assume it is a neutral.
  * 2. `mutedForeground` is about 4.6:1 on the dark background, so it passes AA
- *    for body text but not for small text. Do not use it below 13pt.
+ *    for body text but not for small text. Do not use it below 13pt, which
+ *    means FontSize.sm is the smallest size for grey text. FontSize.xs is only
+ *    for the tab bar labels, which sit next to an icon.
  */
 
 import { Platform } from 'react-native';
@@ -76,11 +78,15 @@ export const Fonts = {
   mono: Platform.select({ ios: 'Menlo', default: 'monospace' }),
 } as const;
 
-/** Web uses --radius: 0.25rem. The tight corner is a lot of the editorial feel. */
+/**
+ * Web uses --radius: 0.25rem. The tight corner is a lot of the editorial feel.
+ * Feed images are the exception: web rounds them with rounded-xl, so `card`.
+ */
 export const Radius = {
   none: 0,
   sm: 2,
   base: 4,
+  card: 12,
   pill: 999,
 } as const;
 

@@ -3,7 +3,8 @@
  *
  * Web forces dark and ignores the system preference. On a phone that is the
  * wrong default, since the user has already made this choice at the OS level.
- * A manual override lands in Settings later.
+ * The override in Settings goes through Appearance.setColorScheme (see
+ * lib/appearance.ts), so useColorScheme already reflects it here.
  */
 
 import { useColorScheme } from 'react-native';
