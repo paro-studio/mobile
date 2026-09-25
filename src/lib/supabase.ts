@@ -12,21 +12,22 @@
  *   the refresh timer
  */
 
-import 'react-native-url-polyfill/auto';
+import "react-native-url-polyfill/auto";
+import "@/lib/crypto-polyfill";
 
-import { createClient } from '@supabase/supabase-js';
-import { AppState } from 'react-native';
+import { createClient } from "@supabase/supabase-js";
+import { AppState } from "react-native";
 
-import type { Database } from '@/types/database.types';
-import { SecureSessionStorage } from '@/lib/secure-storage';
+import { SecureSessionStorage } from "@/lib/secure-storage";
+import type { Database } from "@/types/database.types";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error(
-    'Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY. ' +
-      'Copy .env.example to .env.local and fill both in.'
+    "Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY. " +
+      "Copy .env.example to .env.local and fill both in.",
   );
 }
 
@@ -36,6 +37,10 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // Google hands back a one-time code instead of the tokens themselves, so
+    // nothing sensitive travels in the deep link. services/auth.ts expects
+    // this: without it the tokens arrive in the link and sign in fails.
+    flowType: "pkce",
   },
 });
 
@@ -44,15 +49,15 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
  * root layout.
  */
 export function startSessionRefresh() {
-  const subscription = AppState.addEventListener('change', (state) => {
-    if (state === 'active') {
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state === "active") {
       supabase.auth.startAutoRefresh();
     } else {
       supabase.auth.stopAutoRefresh();
     }
   });
 
-  if (AppState.currentState === 'active') {
+  if (AppState.currentState === "active") {
     supabase.auth.startAutoRefresh();
   }
 
@@ -70,4 +75,4 @@ export function startSessionRefresh() {
  * own, only when someone taps Copy or the owner opens the edit form.
  */
 export const PROMPT_COLUMNS =
-  'id, user_id, title, image_url, ai_tool, tags, created_at, updated_at, view_count, copy_count';
+  "id, user_id, title, image_url, ai_tool, tags, created_at, updated_at, view_count, copy_count";

@@ -1,0 +1,36 @@
+import { useState } from 'react';
+import { Alert } from 'react-native';
+
+import { Button } from '@/components/button';
+import { useAuth } from '@/hooks/use-auth';
+
+/**
+ * The one sign in button, used by the You tab and the sign in sheet. Closing
+ * the browser is not an error, so only real failures show an alert.
+ */
+export function GoogleSignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
+  const { signInWithGoogle } = useAuth();
+  const [busy, setBusy] = useState(false);
+
+  const signIn = async () => {
+    setBusy(true);
+    try {
+      const result = await signInWithGoogle();
+      if (result === 'signed_in') onSignedIn?.();
+    } catch (error) {
+      Alert.alert('Sign in failed', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Button
+      label="Continue with Google"
+      icon="logo-google"
+      variant="outline"
+      onPress={signIn}
+      loading={busy}
+    />
+  );
+}
