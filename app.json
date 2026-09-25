@@ -21,7 +21,28 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "edgeToEdgeEnabled": true
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.parostudios.in",
+              "pathPrefix": "/prompt/"
+            },
+            {
+              "scheme": "https",
+              "host": "www.parostudios.in",
+              "pathPrefix": "/profile/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "output": "static",
@@ -37,11 +58,33 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Paro needs your photos so you can pick an image to post with your prompt.",
+          "cameraPermission": "Paro needs the camera so you can take a photo to post with your prompt.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Paro needs your photos so you can pick an image to post with your prompt.",
+          "savePhotosPermission": "Paro saves images you choose to download to your photos.",
+          "isAccessMediaLocationEnabled": false
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ef083cd9-614f-4db9-979a-0e62f971511e"
+      }
     }
   }
 }
