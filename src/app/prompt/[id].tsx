@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { useCreator, usePromptSocial } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
 import { sharePrompt } from '@/lib/share';
+import { findCard } from '@/lib/card-cache';
+import { claimRatingInvitation } from '@/lib/rating-invitation';
 import { trackView } from '@/lib/view-tracking';
 import { deletePrompt, getPrompt, getPromptText, recordCopy, type FeedPrompt } from '@/services/prompts';
 import { deletePromptImage } from '@/services/storage';
@@ -24,23 +26,6 @@ import type { PromptSocial } from '@/services/social';
 /** Tall images would push everything else off screen, wide ones look like a strip. */
 const MIN_RATIO = 0.66;
 const MAX_RATIO = 1.5;
-
-/** Every list of cards the prompt could have been opened from. */
-const CARD_LISTS = [['prompts', 'feed'], ['creator-prompts'], ['library'], ['search']];
-
-/**
- * Anything a list already loaded for this prompt, so the page opens with the
- * image and title in place instead of a skeleton.
- */
-function fromListCache(queryClient: QueryClient, id: string): FeedPrompt | undefined {
-  for (const queryKey of CARD_LISTS) {
-    for (const [, data] of queryClient.getQueriesData<InfiniteData<FeedPrompt[]>>({ queryKey })) {
-      const match = data?.pages.flat().find((prompt) => prompt.id === id);
-      if (match) return match;
-    }
-  }
-  return undefined;
-}
 
 /**
  * The prompt page. Public to
@@ -61,11 +46,11 @@ export default function PromptScreen() {
   const { data, error, refetch } = useQuery({
     queryKey: ['prompt', id],
     queryFn: () => getPrompt(id),
-    placeholderData: () => fromListCache(queryClient, id),
+    placeholderData: () => findCard(queryClient, id),
   });
   // Offline the request fails, and React Query drops the placeholder with it.
   // A saved prompt is still in the Library cache, so keep showing that copy.
-  const prompt = data ?? (error ? fromListCache(queryClient, id) : undefined);
+  const prompt = data ?? (error ? findCard(queryClient, id) : undefined);
   const { social, toggleLike, toggleSave, rate } = usePromptSocial(id);
 
   useEffect(() => {
@@ -74,6 +59,18 @@ export default function PromptScreen() {
 
   const [aspectRatio, setAspectRatio] = useState(0.8);
   const [justCopied, setJustCopied] = useState(false);
+  const [inviteToRate, setInviteToRate] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+  // Offsets inside the scroll content, so Rate can scroll to the stars.
+  const bodyY = useRef(0);
+  const ratingY = useRef(0);
+
+  // After a copy, once per account and prompt, and only if not rated yet.
+  const afterCopy = async () => {
+    setJustCopied(true);
+    if (!user || !social || social.myRating !== null || user.id === prompt?.userId) return;
+    if (await claimRatingInvitation(user.id, id)) setInviteToRate(true);
+  };
 
   if (prompt === null) {
     return (
@@ -103,7 +100,7 @@ export default function PromptScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: Spacing.xl }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: Spacing.xl }}>
         <Pressable
           onPress={openViewer}
           accessibilityRole="imagebutton"
@@ -125,7 +122,7 @@ export default function PromptScreen() {
           />
         </Pressable>
 
-        <View style={styles.body}>
+        <View style={styles.body} onLayout={(event) => (bodyY.current = event.nativeEvent.layout.y)}>
           <Text style={[styles.title, { color: colors.foreground }]}>{prompt.title}</Text>
 
           {prompt.creator && <CreatorRow userId={prompt.userId} creator={prompt.creator} />}
@@ -152,7 +149,18 @@ export default function PromptScreen() {
             </View>
           )}
 
-          {!isOwn && social && <Rating social={social} onRate={rate} justCopied={justCopied} />}
+          {!isOwn && social && (
+            <View onLayout={(event) => (ratingY.current = event.nativeEvent.layout.y)}>
+              <Rating
+                social={social}
+                onRate={(value) => {
+                  setInviteToRate(false);
+                  rate(value);
+                }}
+                justCopied={justCopied}
+              />
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -164,8 +172,20 @@ export default function PromptScreen() {
         social={social}
         onLike={toggleLike}
         onSave={toggleSave}
-        onCopied={() => setJustCopied(true)}
+        onCopied={afterCopy}
         bottomInset={insets.bottom}
+        invitation={
+          inviteToRate ? (
+            <RatingInvitation
+              onRate={() => {
+                setInviteToRate(false);
+                // The rating row sits inside the body, below the image.
+                scrollRef.current?.scrollTo({ y: bodyY.current + ratingY.current, animated: true });
+              }}
+              onDismiss={() => setInviteToRate(false)}
+            />
+          ) : null
+        }
       />
     </View>
   );
@@ -404,6 +424,7 @@ function ActionBar({
   onSave,
   onCopied,
   bottomInset,
+  invitation,
 }: {
   prompt: FeedPrompt;
   social: PromptSocial | undefined;
@@ -411,6 +432,8 @@ function ActionBar({
   onSave: () => void;
   onCopied: () => void;
   bottomInset: number;
+  /** Shown just above the buttons, where the thumb already is after a copy. */
+  invitation?: ReactNode;
 }) {
   const colors = useTheme();
   const { user } = useAuth();
@@ -452,34 +475,66 @@ function ActionBar({
   return (
     <View
       style={[
-        styles.actionBar,
+        styles.actionBarWrap,
         {
           backgroundColor: colors.background,
           borderTopColor: colors.border,
           paddingBottom: bottomInset + Spacing.sm,
         },
       ]}>
-      <View style={styles.flex}>
-        <Button
-          label={copyState === 'copied' ? 'Copied' : 'Copy prompt'}
-          icon={copyState === 'copied' ? 'checkmark' : 'copy-outline'}
-          onPress={copy}
-          loading={copyState === 'copying'}
+      {invitation}
+      <View style={styles.actionBar}>
+        <View style={styles.flex}>
+          <Button
+            label={copyState === 'copied' ? 'Copied' : 'Copy prompt'}
+            icon={copyState === 'copied' ? 'checkmark' : 'copy-outline'}
+            onPress={copy}
+            loading={copyState === 'copying'}
+          />
+        </View>
+        <IconButton
+          icon={liked ? 'heart' : 'heart-outline'}
+          color={liked ? colors.destructive : colors.foreground}
+          label={liked ? 'Unlike' : 'Like'}
+          onPress={onLike}
         />
+        <IconButton
+          icon={saved ? 'bookmark' : 'bookmark-outline'}
+          color={saved ? colors.gold : colors.foreground}
+          label={saved ? 'Remove from saved' : 'Save'}
+          onPress={onSave}
+        />
+        <IconButton icon="share-outline" color={colors.foreground} label="Share" onPress={share} />
       </View>
-      <IconButton
-        icon={liked ? 'heart' : 'heart-outline'}
-        color={liked ? colors.destructive : colors.foreground}
-        label={liked ? 'Unlike' : 'Like'}
-        onPress={onLike}
-      />
-      <IconButton
-        icon={saved ? 'bookmark' : 'bookmark-outline'}
-        color={saved ? colors.gold : colors.foreground}
-        label={saved ? 'Remove from saved' : 'Save'}
-        onPress={onSave}
-      />
-      <IconButton icon="share-outline" color={colors.foreground} label="Share" onPress={share} />
+    </View>
+  );
+}
+
+/** Web's RatingInvitation (web #130), as a card above the bottom bar. */
+function RatingInvitation({ onRate, onDismiss }: { onRate: () => void; onDismiss: () => void }) {
+  const colors = useTheme();
+
+  return (
+    <View
+      style={[styles.invitation, { backgroundColor: colors.secondary }]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite">
+      <View style={styles.flex}>
+        <Text style={[styles.invitationText, { color: colors.foreground }]}>
+          How accurate was this prompt?
+        </Text>
+        <Pressable onPress={onRate} hitSlop={8} accessibilityRole="button">
+          <Text style={[styles.invitationLink, { color: colors.gold }]}>Rate this prompt</Text>
+        </Pressable>
+      </View>
+      <Pressable
+        onPress={onDismiss}
+        hitSlop={12}
+        style={styles.invitationClose}
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss rating invitation">
+        <Ionicons name="close" size={18} color={colors.mutedForeground} />
+      </Pressable>
     </View>
   );
 }
@@ -672,12 +727,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  actionBarWrap: {
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.sm,
+    gap: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   actionBar: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.base,
-    paddingTop: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  invitation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.base,
+  },
+  invitationText: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+  },
+  invitationLink: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: FontSize.sm,
+    textDecorationLine: 'underline',
+    marginTop: 2,
+  },
+  invitationClose: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   more: {
     position: 'absolute',
