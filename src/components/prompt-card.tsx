@@ -16,9 +16,8 @@ const VERIFIED_BLUE = '#0095F6';
  * A feed card, laid out like web's PromptCard on a phone: the image, a serif
  * title, the creator and tool on one line, then the counts.
  *
- * Web also shows likes and a rating here, but both are counted in the app from
- * other tables (web #96), so they wait until that is solved in the database.
- * Like, share and the options menu arrive with accounts.
+ * The counts come with the prompt row itself, kept current by the database
+ * (web #140), so showing them costs no extra requests.
  *
  * Natural aspect ratios are what make the masonry read as a gallery rather than
  * a timeline, but `prompts` stores no width or height, so the ratio is only
@@ -39,6 +38,8 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
         prompt.creator && `by ${prompt.creator.displayName}`,
         prompt.aiTool,
         `${prompt.copyCount} ${prompt.copyCount === 1 ? 'copy' : 'copies'}`,
+        `${prompt.likeCount} ${prompt.likeCount === 1 ? 'like' : 'likes'}`,
+        prompt.ratingAverage !== null ? `rated ${prompt.ratingAverage.toFixed(1)} out of 5` : 'not rated',
       ]
         .filter(Boolean)
         .join(', ')}>
@@ -85,9 +86,22 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
         <ToolBadge tool={prompt.aiTool} color={colors.mutedForeground} />
       </View>
 
+      {/* Copies, likes and accuracy: the three numbers that say whether a prompt
+          works. Views are on the prompt page, there is no room for four here. */}
       <View style={[styles.row, styles.stats]}>
-        <Stat icon="eye-outline" value={prompt.viewCount} color={colors.mutedForeground} />
         <Stat icon="copy-outline" value={prompt.copyCount} color={colors.mutedForeground} />
+        <Stat icon="heart-outline" value={prompt.likeCount} color={colors.mutedForeground} />
+        {prompt.ratingAverage !== null ? (
+          <View style={styles.stat}>
+            <Ionicons name="star" size={13} color={colors.gold} />
+            <Text style={[styles.meta, styles.number, { color: colors.gold }]}>
+              {prompt.ratingAverage.toFixed(1)}
+            </Text>
+          </View>
+        ) : (
+          // Said out loud rather than hidden, as on web: an invitation to rate.
+          <Text style={[styles.meta, { color: colors.mutedForeground }]}>Not rated</Text>
+        )}
       </View>
     </Pressable>
   );
@@ -138,7 +152,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   stats: {
-    gap: Spacing.md,
+    columnGap: 10,
+    rowGap: 2,
+    flexWrap: 'wrap',
   },
   stat: {
     flexDirection: 'row',

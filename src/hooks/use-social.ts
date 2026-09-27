@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Alert } from 'react-native';
 
 import { useAuth } from '@/hooks/use-auth';
+import { patchCards } from '@/lib/card-cache';
 import { getCreator, type Creator } from '@/services/profiles';
 import {
   getPromptSocial,
@@ -91,6 +93,19 @@ export function usePromptSocial(promptId: string) {
 
   const update = (change: (old: PromptSocial) => PromptSocial) =>
     queryClient.setQueryData<PromptSocial>(queryKey, (old) => old && change(old));
+
+  // Keep the prompt's cards in the feed, profiles, Library and search showing
+  // the same numbers: after a tap, after the server answers, and after a
+  // failure puts the old numbers back.
+  const counts = query.data;
+  useEffect(() => {
+    if (!counts) return;
+    patchCards(queryClient, promptId, {
+      likeCount: counts.likeCount,
+      ratingCount: counts.ratingCount,
+      ratingAverage: counts.ratingAverage,
+    });
+  }, [queryClient, promptId, counts]);
 
   const setLiked = useSocialMutation({
     key: ['like', promptId],
