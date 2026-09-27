@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -49,6 +49,12 @@ export default function UsernameScreen() {
   });
 
   const problem = usernameProblem(username);
+  const nameInput = useRef<TextInput>(null);
+
+  const submit = () => {
+    setTouched(true);
+    if (!problem) save.mutate();
+  };
   const shownError =
     (touched && problem) ||
     (save.error instanceof UsernameTakenError
@@ -95,6 +101,9 @@ export default function UsernameScreen() {
               autoComplete="username-new"
               autoFocus
               maxLength={30}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => nameInput.current?.focus()}
               editable={!save.isPending}
               style={[
                 styles.input,
@@ -116,8 +125,11 @@ export default function UsernameScreen() {
               <Text style={[styles.hint, { color: colors.mutedForeground }]}>(optional)</Text>
             </Text>
             <TextInput
+              ref={nameInput}
               value={fullName}
               onChangeText={setFullName}
+              returnKeyType="done"
+              onSubmitEditing={submit}
               placeholder="Your Name"
               placeholderTextColor={colors.mutedForeground}
               autoComplete="name"
@@ -132,10 +144,7 @@ export default function UsernameScreen() {
 
           <Button
             label="Complete Profile"
-            onPress={() => {
-              setTouched(true);
-              if (!problem) save.mutate();
-            }}
+            onPress={submit}
             loading={save.isPending}
             disabled={!!problem}
           />

@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -106,6 +108,24 @@ export function PromptForm({
     );
     return () => clearTimeout(timer);
   }, [draftFor, draftReady, image, title, prompt, tool, customTool, tags]);
+
+  // The prompt was usually just copied from the AI tool, so offer to paste it.
+  // Only whether there is text is checked here; the text itself is read on
+  // tap, so Android's "pasted from clipboard" notice appears only when asked.
+  const [clipboardHasText, setClipboardHasText] = useState(false);
+  useEffect(() => {
+    const check = () => Clipboard.hasStringAsync().then(setClipboardHasText).catch(() => {});
+    check();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const pasteClipboard = async () => {
+    const text = (await Clipboard.getStringAsync().catch(() => '')).trim();
+    if (text) setPrompt(text);
+  };
 
   const discardDraft = () => {
     setImage(null);
@@ -228,6 +248,17 @@ export function PromptForm({
             textAlignVertical="top"
             style={[...inputStyle, styles.multiline]}
           />
+          {!prompt && clipboardHasText && (
+            <Pressable
+              onPress={pasteClipboard}
+              disabled={busy}
+              hitSlop={8}
+              style={styles.paste}
+              accessibilityRole="button">
+              <Ionicons name="clipboard-outline" size={16} color={colors.foreground} />
+              <Text style={[styles.pasteLabel, { color: colors.foreground }]}>Paste from clipboard</Text>
+            </Pressable>
+          )}
         </Field>
 
         <Field label="Title" hint={`${title.length}/${TITLE_MAX}`}>
@@ -237,6 +268,7 @@ export function PromptForm({
             placeholder="Cinematic portrait, golden hour"
             placeholderTextColor={colors.mutedForeground}
             maxLength={TITLE_MAX}
+            returnKeyType="done"
             editable={!busy}
             style={inputStyle}
           />
@@ -371,6 +403,19 @@ const styles = StyleSheet.create({
     padding: Spacing.base,
     gap: Spacing.lg,
     paddingBottom: Spacing.xxl,
+  },
+  paste: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: Spacing.xs,
+    minHeight: 32,
+  },
+  pasteLabel: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: FontSize.sm,
+    textDecorationLine: 'underline',
   },
   draftBar: {
     flexDirection: 'row',

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -59,6 +59,9 @@ function EditForm({ userId, creator }: { userId: string; creator: Creator }) {
   const [username, setUsername] = useState(creator.username ?? '');
   const [fullName, setFullName] = useState((creator.fullName ?? '').slice(0, NAME_MAX));
   const [bio, setBio] = useState(creator.bio ?? '');
+  // The return key moves from field to field.
+  const nameInput = useRef<TextInput>(null);
+  const bioInput = useRef<TextInput>(null);
 
   const usernameProblem = !USERNAME_PATTERN.test(username)
     ? 'Lowercase letters, numbers and underscores, 3 to 30 characters'
@@ -139,23 +142,31 @@ function EditForm({ userId, creator }: { userId: string; creator: Creator }) {
                 autoCapitalize="none"
                 autoCorrect={false}
                 maxLength={30}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => nameInput.current?.focus()}
                 style={inputStyle}
               />
             </Field>
 
             <Field label="Display name" hint={`${fullName.length}/${NAME_MAX}`}>
               <TextInput
+                ref={nameInput}
                 value={fullName}
                 onChangeText={setFullName}
                 placeholder="Your name"
                 placeholderTextColor={colors.mutedForeground}
                 maxLength={NAME_MAX}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => bioInput.current?.focus()}
                 style={inputStyle}
               />
             </Field>
 
             <Field label="Bio" hint={`${bio.length}/${BIO_MAX}`}>
               <TextInput
+                ref={bioInput}
                 value={bio}
                 onChangeText={setBio}
                 placeholder="A line or two about you"
