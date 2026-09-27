@@ -55,6 +55,6 @@ export const persistOptions = {
   maxAge: WEEK,
   // Bump when the shape of a cached row changes, so old saved data is dropped
   // instead of rendered wrong.
-  buster: '1',
+  buster: '2',
   dehydrateOptions: { shouldDehydrateQuery: keepOffline },
 };

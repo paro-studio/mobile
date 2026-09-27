@@ -6,9 +6,9 @@
  * delete a like the user actually had. `true` upserts and ignores
  * duplicates, `false` deletes. Both are safe to repeat.
  *
- * Like counts and rating averages are counted here from the rows, same as web,
- * because the database has no aggregate for them yet (web #96). Fine at this
- * size, since it is one prompt at a time.
+ * Like counts and rating averages come from the prompt row, where database
+ * triggers keep them current (web #140). Only the viewer's own like, save and
+ * rating are looked up separately.
  */
 
 import { supabase } from '@/lib/supabase';
@@ -25,31 +25,39 @@ export type PromptSocial = {
 
 /** Everything social about one prompt, for the viewer if signed in. */
 export async function getPromptSocial(promptId: string, viewerId: string | undefined): Promise<PromptSocial> {
-  const [likes, ratings, liked, saved] = await Promise.all([
-    supabase.from('likes').select('*', { count: 'exact', head: true }).eq('prompt_id', promptId),
-    supabase.from('prompt_ratings').select('user_id, rating').eq('prompt_id', promptId),
+  const [counts, liked, saved, mine] = await Promise.all([
+    supabase
+      .from('prompts')
+      .select('like_count, rating_count, rating_average')
+      .eq('id', promptId)
+      .maybeSingle(),
     viewerId
       ? supabase.from('likes').select('id').match({ user_id: viewerId, prompt_id: promptId }).maybeSingle()
       : null,
     viewerId
       ? supabase.from('saves').select('id').match({ user_id: viewerId, prompt_id: promptId }).maybeSingle()
       : null,
+    viewerId
+      ? supabase
+          .from('prompt_ratings')
+          .select('rating')
+          .match({ user_id: viewerId, prompt_id: promptId })
+          .maybeSingle()
+      : null,
   ]);
 
-  for (const result of [likes, ratings, liked, saved]) {
+  for (const result of [counts, liked, saved, mine]) {
     if (result?.error) throw result.error;
   }
 
-  const rows = ratings.data ?? [];
-  const total = rows.reduce((sum, row) => sum + row.rating, 0);
-
+  const average = counts.data?.rating_average;
   return {
-    likeCount: likes.count ?? 0,
+    likeCount: counts.data?.like_count ?? 0,
     liked: !!liked?.data,
     saved: !!saved?.data,
-    ratingAverage: rows.length ? total / rows.length : null,
-    ratingCount: rows.length,
-    myRating: rows.find((row) => row.user_id === viewerId)?.rating ?? null,
+    ratingAverage: average === null || average === undefined ? null : Number(average),
+    ratingCount: counts.data?.rating_count ?? 0,
+    myRating: mine?.data?.rating ?? null,
   };
 }
 

@@ -23,6 +23,10 @@ export type FeedPrompt = {
   createdAt: string;
   viewCount: number;
   copyCount: number;
+  likeCount: number;
+  ratingCount: number;
+  /** Null when nobody has rated it yet. */
+  ratingAverage: number | null;
   /** Null only if the profile row is missing, which the foreign key should prevent. */
   creator: {
     username: string | null;
@@ -42,6 +46,9 @@ type PromptRow = {
   created_at: string;
   view_count: number;
   copy_count: number;
+  like_count: number;
+  rating_count: number;
+  rating_average: number | string | null;
   creator: {
     username: string | null;
     full_name: string | null;
@@ -64,6 +71,10 @@ function toFeedPrompt(row: PromptRow): FeedPrompt {
     createdAt: row.created_at,
     viewCount: row.view_count,
     copyCount: row.copy_count,
+    likeCount: row.like_count ?? 0,
+    ratingCount: row.rating_count ?? 0,
+    // numeric in Postgres, which can arrive as a string.
+    ratingAverage: row.rating_average === null || row.rating_average === undefined ? null : Number(row.rating_average),
     creator: row.creator && {
       username: row.creator.username,
       // Same fallback as web's feed cards.
@@ -357,10 +368,11 @@ export function cleanSearch(query: string) {
 }
 
 /**
- * Search, server side, so it reaches every prompt and not only the
- * newest 100 like web (web #82). Matches titles, and tags exactly. Not the
- * prompt text: signed out, the database refuses that column, and web does the
- * same.
+ * Search, server side, so it reaches every prompt and not only the newest 100
+ * like web used to (web #82). Uses the full-text index over titles and tags
+ * (web #102), the same way web's searchPrompts does: every word must match the
+ * start of a word, so "cyber" finds "cyberpunk" and "portraits" finds
+ * "portrait". Not the prompt text: signed out, the database refuses it.
  *
  * Tags narrow the results the same way as on the feed: any of them.
  */
@@ -370,10 +382,21 @@ export async function searchPrompts(
   page: number
 ): Promise<FeedPrompt[]> {
   const from = page * FEED_PAGE_SIZE;
-  const words = cleanSearch(query);
+
+  // Letters and digits only: to_tsquery treats & | ! : ( ) as syntax and
+  // throws on stray ones.
+  const terms = query
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(Boolean)
+    .map((word) => `${word}:*`);
+
+  // Something was typed but nothing searchable is left, e.g. only punctuation.
+  if (query.trim() && terms.length === 0) return [];
 
   let request = supabase.from('prompts').select(FEED_COLUMNS);
-  if (words) request = request.or(`title.ilike.%${words}%,tags.cs.{${words.toLowerCase()}}`);
+  if (terms.length > 0) request = request.textSearch('fts', terms.join(' & '), { config: 'english' });
   if (tags.length > 0) request = request.overlaps('tags', [...tags]);
 
   const { data, error } = await request

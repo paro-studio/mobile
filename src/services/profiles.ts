@@ -25,21 +25,21 @@ export type Creator = {
 export async function getCreator(userId: string, viewerId: string | undefined): Promise<Creator | null> {
   const count = { count: 'exact', head: true } as const;
 
-  const [profile, prompts, followers, following, followed] = await Promise.all([
+  // Follower and following counts live on the profile row, kept current by
+  // database triggers (web #140). Prompts have no counter, so they are counted.
+  const [profile, prompts, followed] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, username, full_name, avatar_url, cover_url, bio, verified')
+      .select('id, username, full_name, avatar_url, cover_url, bio, verified, follower_count, following_count')
       .eq('id', userId)
       .maybeSingle(),
     supabase.from('prompts').select('id', count).eq('user_id', userId),
-    supabase.from('follows').select('id', count).eq('following_id', userId),
-    supabase.from('follows').select('id', count).eq('follower_id', userId),
     viewerId && viewerId !== userId
       ? supabase.from('follows').select('id').match({ follower_id: viewerId, following_id: userId }).maybeSingle()
       : null,
   ]);
 
-  for (const result of [profile, prompts, followers, following, followed]) {
+  for (const result of [profile, prompts, followed]) {
     if (result?.error) throw result.error;
   }
   if (!profile.data) return null;
@@ -55,8 +55,8 @@ export async function getCreator(userId: string, viewerId: string | undefined): 
     bio: row.bio,
     verified: row.verified,
     promptCount: prompts.count ?? 0,
-    followerCount: followers.count ?? 0,
-    followingCount: following.count ?? 0,
+    followerCount: row.follower_count ?? 0,
+    followingCount: row.following_count ?? 0,
     followedByViewer: !!followed?.data,
   };
 }
@@ -72,8 +72,8 @@ export type ProfileEdits = {
 export class ProfileFieldError extends Error {}
 
 /**
- * Saves the edit profile form. The database checks every field; the form checks the same first, so these errors are a
- * backstop. updated_at is the trigger's job, and verified is never sent.
+ * Saves the edit profile form. The database checks every field; the form
+ * checks the same first, so these errors are a backstop. updated_at is the trigger's job, and verified is never sent.
  */
 export async function updateProfile(userId: string, edits: ProfileEdits) {
   const { error } = await supabase

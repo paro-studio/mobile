@@ -73,6 +73,9 @@ export function startSessionRefresh() {
  * The anon role cannot read `prompt`, so `select('*')` fails outright with
  * 42501 when signed out. Always list columns. The prompt text is fetched on its
  * own, only when someone taps Copy or the owner opens the edit form.
+ *
+ * like_count, rating_count and rating_average are kept current by database
+ * triggers (web #140), so lists show them without counting rows.
  */
 export const PROMPT_COLUMNS =
-  "id, user_id, title, image_url, ai_tool, tags, created_at, updated_at, view_count, copy_count";
+  "id, user_id, title, image_url, ai_tool, tags, created_at, updated_at, view_count, copy_count, like_count, rating_count, rating_average";
