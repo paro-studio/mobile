@@ -9,12 +9,14 @@ import {
 } from '@expo-google-fonts/playfair-display';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
-import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
+import { Stack, ThemeProvider, DarkTheme, DefaultTheme, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { Appearance, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { Message } from '@/components/message';
 import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { useThemeName } from '@/hooks/use-theme';
@@ -23,6 +25,30 @@ import { persistOptions, queryClient } from '@/lib/query-client';
 import { startSessionRefresh } from '@/lib/supabase';
 
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * Shown instead of a blank screen if anything crashes while drawing, with a
+ * way back in. Rendered outside the app's providers, so it only uses plain
+ * components. Like web's AppErrorBoundary (web #129).
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  // A crash during startup would otherwise stay hidden behind the splash.
+  useEffect(() => {
+    SplashScreen.hideAsync();
+    if (__DEV__) console.error('Screen crashed', error);
+  }, [error]);
+
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', backgroundColor: Colors[Appearance.getColorScheme() === 'dark' ? 'dark' : 'light'].background }}>
+      <Message
+        icon="warning-outline"
+        title="Something went wrong"
+        body="This screen hit a problem. Try again, and if it keeps happening, restart the app."
+        action={{ label: 'Try again', onPress: retry }}
+      />
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const themeName = useThemeName();
@@ -102,6 +128,15 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
         <Stack.Screen name="delete-account" />
+        <Stack.Screen
+          name="prompt-actions/[id]"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 16,
+          }}
+        />
         <Stack.Screen
           name="report/[id]"
           options={{
