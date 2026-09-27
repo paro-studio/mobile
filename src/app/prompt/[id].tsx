@@ -1,7 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,16 +8,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { FloatingBack } from '@/components/floating-back';
+import { PromptCard } from '@/components/prompt-card';
 import { ToolBadge } from '@/components/tool-badge';
 import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useCopyPrompt } from '@/hooks/use-copy-prompt';
 import { useCreator, usePromptSocial } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
 import { sharePrompt } from '@/lib/share';
 import { findCard } from '@/lib/card-cache';
 import { claimRatingInvitation } from '@/lib/rating-invitation';
 import { trackView } from '@/lib/view-tracking';
-import { deletePrompt, getPrompt, getPromptText, recordCopy, type FeedPrompt } from '@/services/prompts';
+import {
+  deletePrompt,
+  getPrompt,
+  getRelatedPrompts,
+  type FeedPrompt,
+} from '@/services/prompts';
 import { deletePromptImage } from '@/services/storage';
 import type { PromptSocial } from '@/services/social';
 
@@ -162,6 +167,8 @@ export default function PromptScreen() {
             </View>
           )}
         </View>
+
+        <MoreLikeThis prompt={prompt} />
       </ScrollView>
 
       <FloatingBack />
@@ -436,32 +443,10 @@ function ActionBar({
   invitation?: ReactNode;
 }) {
   const colors = useTheme();
-  const { user } = useAuth();
-  const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
-  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(resetTimer.current), []);
+  const { copy: copyPrompt, state: copyState } = useCopyPrompt();
 
   const copy = async () => {
-    if (!user) {
-      router.push({ pathname: '/sign-in', params: { reason: 'copy' } });
-      return;
-    }
-
-    setCopyState('copying');
-    try {
-      await Clipboard.setStringAsync(await getPromptText(prompt.id));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      recordCopy(prompt.id);
-      setCopyState('copied');
-      onCopied();
-      resetTimer.current = setTimeout(() => setCopyState('idle'), 1500);
-    } catch (error) {
-      console.warn('Copy failed', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Could not copy', 'Check your connection and try again.');
-      setCopyState('idle');
-    }
+    if (await copyPrompt(prompt.id)) onCopied();
   };
 
   const share = () =>
@@ -505,6 +490,45 @@ function ActionBar({
           onPress={onSave}
         />
         <IconButton icon="share-outline" color={colors.foreground} label="Share" onPress={share} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * "More like this": up to six prompts sharing a tag, in two plain columns.
+ * Not a second scrolling list inside the page, which would fight the page's
+ * own scroll. Tapping one hands its card to the next page, so it opens with
+ * the image and title already in place.
+ */
+function MoreLikeThis({ prompt }: { prompt: FeedPrompt }) {
+  const colors = useTheme();
+  const queryClient = useQueryClient();
+  const { data: related } = useQuery({
+    queryKey: ['related', prompt.id],
+    queryFn: () => getRelatedPrompts(prompt),
+  });
+
+  if (!related || related.length === 0) return null;
+
+  const open = (item: FeedPrompt) => {
+    queryClient.setQueryData(['prompt', item.id], item);
+    router.push({ pathname: '/prompt/[id]', params: { id: item.id } });
+  };
+
+  const columns = [related.filter((_, i) => i % 2 === 0), related.filter((_, i) => i % 2 === 1)];
+
+  return (
+    <View style={styles.related}>
+      <Text style={[styles.relatedTitle, { color: colors.foreground }]}>More like this</Text>
+      <View style={styles.relatedColumns}>
+        {columns.map((column, i) => (
+          <View key={i} style={styles.flex}>
+            {column.map((item) => (
+              <PromptCard key={item.id} prompt={item} onPress={() => open(item)} />
+            ))}
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -726,6 +750,19 @@ const styles = StyleSheet.create({
     height: TouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  related: {
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.base,
+  },
+  relatedTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.lg,
+    marginBottom: Spacing.md,
+  },
+  relatedColumns: {
+    flexDirection: 'row',
+    gap: 10,
   },
   actionBarWrap: {
     paddingHorizontal: Spacing.base,

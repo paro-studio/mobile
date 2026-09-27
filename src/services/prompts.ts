@@ -406,3 +406,34 @@ export async function searchPrompts(
   if (error) throw error;
   return (data as unknown as PromptRow[]).map(toFeedPrompt);
 }
+
+/**
+ * "More like this" under a prompt, in one request (web's version made three
+ * per recommendation). Candidates share at least one tag, found with the GIN
+ * index on tags, then are ranked by how many tags they share. Ranking only by
+ * "any tag" is not enough: nearly every prompt is tagged photoshoot, so that
+ * alone returns the most liked prompts overall.
+ */
+export async function getRelatedPrompts(prompt: Pick<FeedPrompt, 'id' | 'tags'>): Promise<FeedPrompt[]> {
+  if (prompt.tags.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from('prompts')
+    .select(FEED_COLUMNS)
+    .overlaps('tags', prompt.tags)
+    .neq('id', prompt.id)
+    .order('like_count', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(30);
+
+  if (error) throw error;
+
+  const mine = new Set(prompt.tags);
+  const shared = (other: FeedPrompt) => other.tags.filter((tag) => mine.has(tag)).length;
+
+  return (data as unknown as PromptRow[])
+    .map(toFeedPrompt)
+    // Stable sort: equal overlap keeps the most liked order from the database.
+    .sort((a, b) => shared(b) - shared(a))
+    .slice(0, 6);
+}
