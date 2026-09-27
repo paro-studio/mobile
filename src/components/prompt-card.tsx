@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -31,8 +32,14 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
   return (
     <Pressable
       onPress={onPress}
+      // Long press for quick actions: copy, save, share, and more.
+      onLongPress={() => {
+        Haptics.selectionAsync();
+        router.push({ pathname: '/prompt-actions/[id]', params: { id: prompt.id } });
+      }}
       style={({ pressed }) => [styles.card, { opacity: pressed ? 0.85 : 1 }]}
       accessibilityRole="button"
+      accessibilityHint="Long press for quick actions"
       accessibilityLabel={[
         prompt.title,
         prompt.creator && `by ${prompt.creator.displayName}`,

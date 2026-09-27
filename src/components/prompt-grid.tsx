@@ -1,6 +1,7 @@
-import { FlashList } from '@shopify/flash-list';
-import { router } from 'expo-router';
-import type { ReactElement } from 'react';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import * as Haptics from 'expo-haptics';
+import { router, useScrollToTop } from 'expo-router';
+import { useRef, type ReactElement } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { PromptCard } from '@/components/prompt-card';
@@ -40,14 +41,27 @@ export function PromptGrid({
 }) {
   const colors = useTheme();
 
+  // Tapping the tab you are already on scrolls back to the top. Does nothing
+  // on screens outside the tab bar, like other people's profiles.
+  const listRef = useRef<FlashListRef<FeedPrompt>>(null);
+  useScrollToTop(listRef);
+
   return (
     <FlashList
+      ref={listRef}
       data={prompts}
       masonry
       numColumns={2}
       optimizeItemArrangement
       keyExtractor={(item) => item.id}
-      onRefresh={onRefresh}
+      onRefresh={
+        onRefresh &&
+        (() => {
+          // A light tap to confirm the pull registered.
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onRefresh();
+        })
+      }
       refreshing={refreshing ?? false}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.8}
