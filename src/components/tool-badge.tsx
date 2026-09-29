@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { FontSize, Fonts } from '@/constants/theme';
+import { Fonts, FontSize, MaxFontScale } from '@/constants/theme';
 
 /**
  * How each AI tool is shown on a card, following web's AiToolBadge.
@@ -30,11 +30,11 @@ export function ToolBadge({ tool, color }: { tool: string; color: string }) {
   return (
     <View style={styles.badge} accessibilityLabel={tool}>
       {emoji ? (
-        <Text style={styles.emoji}>{emoji}</Text>
+        <Text style={styles.emoji} maxFontSizeMultiplier={MaxFontScale.tight}>{emoji}</Text>
       ) : (
         <Ionicons name="sparkles-outline" size={13} color={color} />
       )}
-      <Text style={[styles.label, { color }]} numberOfLines={1}>
+      <Text style={[styles.label, { color }]} numberOfLines={1} maxFontSizeMultiplier={MaxFontScale.tight}>
         {label}
       </Text>
     </View>

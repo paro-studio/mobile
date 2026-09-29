@@ -10,7 +10,7 @@ import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
 import { Screen } from '@/components/screen';
 import { TagFilter } from '@/components/tag-filter';
 import { STANDARD_TAGS } from '@/constants/tags';
-import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { addRecentSearch, getRecentSearches, removeRecentSearch } from '@/lib/recent-searches';
 import { cleanSearch, FEED_PAGE_SIZE, searchPrompts } from '@/services/prompts';
@@ -184,12 +184,12 @@ function CreatorRow({ creators }: { creators: CreatorResult[] }) {
               </View>
             )}
             <View style={styles.creatorName}>
-              <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+              <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1} maxFontSizeMultiplier={MaxFontScale.tight}>
                 {creator.displayName}
               </Text>
               {creator.verified && <Ionicons name="checkmark-circle" size={13} color="#0095F6" />}
             </View>
-            <Text style={[styles.small, { color: colors.mutedForeground }]} numberOfLines={1}>
+            <Text style={[styles.small, { color: colors.mutedForeground }]} numberOfLines={1} maxFontSizeMultiplier={MaxFontScale.tight}>
               @{creator.username}
             </Text>
           </Pressable>

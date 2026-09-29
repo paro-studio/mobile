@@ -4,9 +4,10 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ToolBadge } from '@/components/tool-badge';
-import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Duration, FontSize, Fonts, Radius, Spacing, MaxFontScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { FeedPrompt } from '@/services/prompts';
 
@@ -27,6 +28,7 @@ const VERIFIED_BLUE = '#0095F6';
  */
 export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: () => void }) {
   const colors = useTheme();
+  const reduceMotion = useReducedMotion();
   const [aspectRatio, setAspectRatio] = useState(0.8);
 
   return (
@@ -54,7 +56,7 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
         source={{ uri: prompt.imageUrl }}
         style={[styles.image, { aspectRatio, backgroundColor: colors.secondary }]}
         contentFit="cover"
-        transition={180}
+        transition={reduceMotion ? 0 : Duration.fast}
         recyclingKey={prompt.id}
         onLoad={({ source }) => {
           if (source?.width && source?.height) {
@@ -80,14 +82,14 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
               style={styles.creator}
               accessibilityRole="link"
               accessibilityLabel={`${prompt.creator.displayName}, open profile`}>
-              <Text style={[styles.meta, { color: colors.mutedForeground }]} numberOfLines={1}>
+              <Text style={[styles.meta, { color: colors.mutedForeground }]} numberOfLines={1} maxFontSizeMultiplier={MaxFontScale.tight}>
                 {prompt.creator.displayName}
               </Text>
               {prompt.creator.verified && (
                 <Ionicons name="checkmark-circle" size={13} color={VERIFIED_BLUE} />
               )}
             </Pressable>
-            <Text style={[styles.meta, { color: colors.border }]}>•</Text>
+            <Text style={[styles.meta, { color: colors.border }]} maxFontSizeMultiplier={MaxFontScale.tight}>•</Text>
           </>
         )}
         <ToolBadge tool={prompt.aiTool} color={colors.mutedForeground} />
@@ -101,13 +103,13 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
         {prompt.ratingAverage !== null ? (
           <View style={styles.stat}>
             <Ionicons name="star" size={13} color={colors.gold} />
-            <Text style={[styles.meta, styles.number, { color: colors.gold }]}>
+            <Text style={[styles.meta, styles.number, { color: colors.gold }]} maxFontSizeMultiplier={MaxFontScale.tight}>
               {prompt.ratingAverage.toFixed(1)}
             </Text>
           </View>
         ) : (
           // Said out loud rather than hidden, as on web: an invitation to rate.
-          <Text style={[styles.meta, { color: colors.mutedForeground }]}>Not rated</Text>
+          <Text style={[styles.meta, { color: colors.mutedForeground }]} maxFontSizeMultiplier={MaxFontScale.tight}>Not rated</Text>
         )}
       </View>
     </Pressable>
@@ -126,7 +128,7 @@ function Stat({
   return (
     <View style={styles.stat}>
       <Ionicons name={icon} size={13} color={color} />
-      <Text style={[styles.meta, styles.number, { color }]}>{value.toLocaleString()}</Text>
+      <Text style={[styles.meta, styles.number, { color }]} maxFontSizeMultiplier={MaxFontScale.tight}>{value.toLocaleString()}</Text>
     </View>
   );
 }

@@ -32,6 +32,9 @@ export default function TabsLayout() {
           height: Platform.select({ ios: 88, default: 64 }),
           paddingTop: 6,
         },
+        // Labels sit under icons in a bar of fixed height, as on the system's own
+        // tab bars, so they keep their size; the icons carry the meaning.
+        tabBarAllowFontScaling: false,
         tabBarLabelStyle: {
           fontFamily: Fonts.sans,
           fontSize: FontSize.xs,

@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
-import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, FontSize, MaxFontScale, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -35,7 +35,7 @@ export function TagFilter({
           hitSlop={{ top: 8, bottom: 8 }}
           style={styles.chip}
           accessibilityRole="button">
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>Clear all</Text>
+          <Text style={[styles.label, { color: colors.mutedForeground }]} maxFontSizeMultiplier={MaxFontScale.control}>Clear all</Text>
         </Pressable>
       )}
 
@@ -53,6 +53,7 @@ export function TagFilter({
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}>
             <Text
+              maxFontSizeMultiplier={MaxFontScale.control}
               style={[
                 styles.label,
                 { color: isSelected ? colors.background : colors.secondaryForeground },

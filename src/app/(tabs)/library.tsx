@@ -7,7 +7,7 @@ import { GoogleSignInButton } from '@/components/google-sign-in';
 import { Message } from '@/components/message';
 import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
 import { Screen, ScreenTitle } from '@/components/screen';
-import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
+import { FontSize, Fonts, Radius, Spacing, MaxFontScale } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { FEED_PAGE_SIZE, getLibraryPage, type LibraryKind } from '@/services/prompts';
@@ -116,6 +116,7 @@ function Switcher({ value, onChange }: { value: LibraryKind; onChange: (kind: Li
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}>
             <Text
+              maxFontSizeMultiplier={MaxFontScale.control}
               style={[
                 styles.segmentLabel,
                 { color: active ? colors.foreground : colors.mutedForeground },

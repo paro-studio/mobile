@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Appearance, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { Message } from '@/components/message';
 import { Colors } from '@/constants/theme';
@@ -113,13 +114,15 @@ export default function RootLayout() {
 function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
   const { sessionLoading, needsUsername } = useAuth();
   const ready = assetsReady && !sessionLoading;
+  // "Remove animations" on the phone: screens appear instead of sliding in.
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'default' }}>
       <Stack.Protected guard={!needsUsername}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="prompt/[id]" />
@@ -148,7 +151,11 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
         />
         <Stack.Screen
           name="viewer"
-          options={{ presentation: 'transparentModal', animation: 'fade', gestureEnabled: false }}
+          options={{
+            presentation: 'transparentModal',
+            animation: reduceMotion ? 'none' : 'fade',
+            gestureEnabled: false,
+          }}
         />
         <Stack.Screen
           name="sign-in"

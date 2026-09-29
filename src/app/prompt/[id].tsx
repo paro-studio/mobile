@@ -4,13 +4,15 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { FloatingBack } from '@/components/floating-back';
+import { IconButton } from '@/components/icon-button';
 import { PromptCard } from '@/components/prompt-card';
 import { ToolBadge } from '@/components/tool-badge';
-import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { Duration, FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useCopyPrompt } from '@/hooks/use-copy-prompt';
 import { useCreator, usePromptSocial } from '@/hooks/use-social';
@@ -65,6 +67,7 @@ export default function PromptScreen() {
   const [aspectRatio, setAspectRatio] = useState(0.8);
   const [justCopied, setJustCopied] = useState(false);
   const [inviteToRate, setInviteToRate] = useState(false);
+  const reduceMotion = useReducedMotion();
   const scrollRef = useRef<ScrollView>(null);
   // Offsets inside the scroll content, so Rate can scroll to the stars.
   const bodyY = useRef(0);
@@ -120,7 +123,7 @@ export default function PromptScreen() {
               },
             ]}
             contentFit="cover"
-            transition={150}
+            transition={reduceMotion ? 0 : Duration.fast}
             onLoad={({ source }) => {
               if (source?.width && source?.height) setAspectRatio(source.width / source.height);
             }}
@@ -187,7 +190,7 @@ export default function PromptScreen() {
               onRate={() => {
                 setInviteToRate(false);
                 // The rating row sits inside the body, below the image.
-                scrollRef.current?.scrollTo({ y: bodyY.current + ratingY.current, animated: true });
+                scrollRef.current?.scrollTo({ y: bodyY.current + ratingY.current, animated: !reduceMotion });
               }}
               onDismiss={() => setInviteToRate(false)}
             />
@@ -308,12 +311,13 @@ function CreatorRow({ userId, creator }: { userId: string; creator: NonNullable<
           style={[
             styles.followButton,
             following
-              ? { borderColor: colors.border, borderWidth: 1 }
+              ? { borderColor: colors.input, borderWidth: 1 }
               : { backgroundColor: colors.primary },
           ]}
           accessibilityRole="button"
           accessibilityState={{ selected: following }}>
           <Text
+            maxFontSizeMultiplier={MaxFontScale.control}
             style={[
               styles.followLabel,
               { color: following ? colors.foreground : colors.primaryForeground },
@@ -340,7 +344,7 @@ function Stats({ prompt, social }: { prompt: FeedPrompt; social: PromptSocial | 
             style={styles.stat}
             accessibilityLabel={`Rated ${social.ratingAverage.toFixed(1)} out of 5 by ${social.ratingCount}`}>
             <Ionicons name="star" size={13} color={colors.gold} />
-            <Text style={[styles.small, styles.number, { color: colors.gold }]}>
+            <Text style={[styles.small, styles.number, { color: colors.gold }]} maxFontSizeMultiplier={MaxFontScale.tight}>
               {social.ratingAverage.toFixed(1)}
             </Text>
             <Text style={[styles.small, { color: colors.mutedForeground }]}>({social.ratingCount})</Text>
@@ -358,7 +362,7 @@ function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; va
   return (
     <View style={styles.stat} accessibilityLabel={`${value} ${label}`}>
       <Ionicons name={icon} size={13} color={colors.mutedForeground} />
-      <Text style={[styles.small, styles.number, { color: colors.mutedForeground }]}>
+      <Text style={[styles.small, styles.number, { color: colors.mutedForeground }]} maxFontSizeMultiplier={MaxFontScale.tight}>
         {value.toLocaleString()}
       </Text>
     </View>
@@ -563,32 +567,6 @@ function RatingInvitation({ onRate, onDismiss }: { onRate: () => void; onDismiss
   );
 }
 
-function IconButton({
-  icon,
-  color,
-  label,
-  onPress,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
-  label: string;
-  onPress: () => void;
-}) {
-  const colors = useTheme();
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.squareButton,
-        { borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel={label}>
-      <Ionicons name={icon} size={20} color={color} />
-    </Pressable>
-  );
-}
 
 /** Image block, three text lines and a stat row. */
 function PromptSkeleton() {
@@ -805,14 +783,6 @@ const styles = StyleSheet.create({
     height: TouchTarget,
     borderRadius: Radius.pill,
     backgroundColor: 'rgba(0,0,0,0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  squareButton: {
-    width: TouchTarget,
-    height: TouchTarget,
-    borderRadius: Radius.base,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

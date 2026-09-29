@@ -10,7 +10,7 @@ import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
 import { Screen } from '@/components/screen';
 import { TagFilter } from '@/components/tag-filter';
 import { STANDARD_TAGS } from '@/constants/tags';
-import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { FEED_PAGE_SIZE, getFeedPage, type FeedSort } from '@/services/prompts';
@@ -138,7 +138,7 @@ function Header() {
     <View style={[styles.header, { borderBottomColor: colors.border }]}>
       <View style={styles.brand} accessibilityRole="header" accessibilityLabel="Paro">
         <Image source={require('@/assets/images/logo.webp')} style={styles.logo} contentFit="contain" />
-        <Text style={[styles.wordmark, { color: colors.foreground }]}>PARO</Text>
+        <Text style={[styles.wordmark, { color: colors.foreground }]} maxFontSizeMultiplier={MaxFontScale.tight}>PARO</Text>
       </View>
 
       <Pressable
@@ -180,6 +180,7 @@ function SortPicker({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}>
             <Text
+              maxFontSizeMultiplier={MaxFontScale.tight}
               style={[
                 styles.sortLabel,
                 { color: active ? colors.foreground : colors.mutedForeground },

@@ -10,6 +10,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
@@ -17,7 +18,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { Duration, FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
 
 /**
  * Expo Go does not ship the native side of the SDK 57 media library, and
@@ -47,6 +48,9 @@ export default function ImageViewer() {
   const { uri, title } = useLocalSearchParams<{ uri: string; title?: string }>();
   const [chromeVisible, setChromeVisible] = useState(true);
   const [failed, setFailed] = useState(false);
+  // Springs and timings below already follow the phone's "Remove animations"
+  // setting (Reanimated's default); the image fade is ours to switch off.
+  const reduceMotion = useReducedMotion();
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -148,7 +152,7 @@ export default function ImageViewer() {
               source={{ uri }}
               style={styles.image}
               contentFit="contain"
-              transition={150}
+              transition={reduceMotion ? 0 : Duration.fast}
               onError={() => setFailed(true)}
               accessibilityLabel={title}
             />
