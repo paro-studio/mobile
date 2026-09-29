@@ -215,7 +215,7 @@ export function PromptForm({
         <Pressable
           onPress={chooseImage}
           disabled={busy}
-          style={[styles.imageBox, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+          style={[styles.imageBox, { backgroundColor: colors.secondary, borderColor: colors.input }]}
           accessibilityRole="button"
           accessibilityLabel={preview ? 'Change image' : 'Add an image'}>
           {preview ? (
@@ -321,7 +321,7 @@ export function PromptForm({
             <Pressable
               onPress={addCustomTag}
               disabled={!tagInput.trim() || tags.length >= TAGS_MAX}
-              style={[styles.addTag, { borderColor: colors.border, opacity: tagInput.trim() ? 1 : 0.5 }]}
+              style={[styles.addTag, { borderColor: colors.input, opacity: tagInput.trim() ? 1 : 0.5 }]}
               accessibilityRole="button"
               accessibilityLabel="Add tag">
               <Ionicons name="add" size={20} color={colors.foreground} />

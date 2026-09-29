@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, FontSize, MaxFontScale, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -33,9 +33,9 @@ export function Message({
       {action && (
         <Pressable
           onPress={action.onPress}
-          style={[styles.outlineButton, { borderColor: colors.border }]}
+          style={[styles.outlineButton, { borderColor: colors.input }]}
           accessibilityRole="button">
-          <Text style={[styles.buttonLabel, { color: colors.foreground }]}>{action.label}</Text>
+          <Text style={[styles.buttonLabel, { color: colors.foreground }]} maxFontSizeMultiplier={MaxFontScale.control}>{action.label}</Text>
         </Pressable>
       )}
       {children && <View style={styles.children}>{children}</View>}

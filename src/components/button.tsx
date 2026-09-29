@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { Fonts, FontSize, MaxFontScale, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -36,7 +36,7 @@ export function Button({
         styles.button,
         primary
           ? { backgroundColor: colors.primary }
-          : { borderColor: colors.border, borderWidth: 1, backgroundColor: colors.background },
+          : { borderColor: colors.input, borderWidth: 1, backgroundColor: colors.background },
         { opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
       ]}
       accessibilityRole="button"
@@ -46,7 +46,7 @@ export function Button({
       ) : (
         <>
           {icon && <Ionicons name={icon} size={16} color={textColor} />}
-          <Text style={[styles.label, { color: textColor }]}>{label}</Text>
+          <Text style={[styles.label, { color: textColor }]} maxFontSizeMultiplier={MaxFontScale.control}>{label}</Text>
         </>
       )}
     </Pressable>

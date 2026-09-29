@@ -1,13 +1,13 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { GoogleSignInButton } from '@/components/google-sign-in';
+import { IconButton } from '@/components/icon-button';
 import { ProfileView } from '@/components/profile-view';
 import { Screen } from '@/components/screen';
-import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -42,8 +42,6 @@ function SignedOut() {
  * where Follow would be. Sign out lives in Settings.
  */
 function SignedIn({ userId }: { userId: string }) {
-  const colors = useTheme();
-
   return (
     <ProfileView
       userId={userId}
@@ -52,13 +50,7 @@ function SignedIn({ userId }: { userId: string }) {
           <View style={styles.flex}>
             <Button label="Edit profile" variant="outline" onPress={() => router.push('/edit-profile')} />
           </View>
-          <Pressable
-            onPress={() => router.push('/settings')}
-            style={[styles.gear, { borderColor: colors.border }]}
-            accessibilityRole="button"
-            accessibilityLabel="Settings">
-            <Ionicons name="settings-outline" size={20} color={colors.foreground} />
-          </Pressable>
+          <IconButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
         </View>
       }
     />
@@ -72,14 +64,6 @@ const styles = StyleSheet.create({
   ownActions: {
     flexDirection: 'row',
     gap: Spacing.sm,
-  },
-  gear: {
-    width: TouchTarget,
-    height: TouchTarget,
-    borderRadius: Radius.base,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   centre: {
     flex: 1,

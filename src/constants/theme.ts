@@ -55,8 +55,11 @@ export const Colors = {
     goldLight: 'hsl(38, 40%, 40%)',
     destructive: 'hsl(0, 50%, 45%)',
     success: 'hsl(142, 65%, 34%)',
-    border: 'hsl(220, 12%, 16%)',
-    input: 'hsl(220, 12%, 16%)',
+    // Web #148: dividers stay quiet (about 1.6:1, allowed for things that only
+    // separate), while control outlines use `input` at about 3.1:1, because a
+    // button or field has to be findable.
+    border: 'hsl(220, 12%, 22%)',
+    input: 'hsl(220, 12%, 40%)',
     ring: 'hsl(38, 50%, 55%)',
   },
 } as const;
@@ -115,6 +118,21 @@ export const FontSize = {
 export const Duration = {
   fast: 180,
   base: 250,
+} as const;
+
+/**
+ * How far text may grow with the phone's font size setting (Android "Font
+ * size", iOS "Larger Text"). The app must work at 200%, so body text, titles
+ * and forms scale freely. Only text in a fixed shape is capped, so it grows
+ * but cannot burst out of its box:
+ *
+ * - `tight`: one line inside a small, fixed shape. Card counts, the creator
+ *   line, tool badges, the feed's sort options
+ * - `control`: a label inside a button or chip
+ */
+export const MaxFontScale = {
+  tight: 1.3,
+  control: 1.5,
 } as const;
 
 /** Minimum touch target. No exceptions, use hit slop where the visual is smaller. */

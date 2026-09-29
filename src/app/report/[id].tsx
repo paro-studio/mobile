@@ -58,7 +58,7 @@ export default function ReportSheet() {
               onPress={() => setReason(option.value)}
               style={[
                 styles.reason,
-                { borderColor: active ? colors.foreground : colors.border },
+                { borderColor: active ? colors.foreground : colors.input },
               ]}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}>
