@@ -5,11 +5,13 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/message';
 import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useCreator } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
+import { shareProfile } from '@/lib/share';
 import { FEED_PAGE_SIZE, getCreatorPromptsPage } from '@/services/prompts';
 import type { Creator } from '@/services/profiles';
 
@@ -142,7 +144,18 @@ function ProfileHeader({ creator, action }: { creator: Creator; action?: ReactNo
           <Count value={creator.followingCount} label="following" />
         </View>
 
-        {action && <View style={styles.action}>{action}</View>}
+        {/* The main action (Follow, or Edit on your own), then Share, in the
+            same shape as the prompt page's bottom bar. */}
+        <View style={styles.actions}>
+          {action && <View style={styles.flex}>{action}</View>}
+          <IconButton
+            icon="share-outline"
+            label={`Share ${creator.displayName}'s profile`}
+            onPress={() =>
+              shareProfile({ id: creator.id, name: creator.displayName }).catch(() => {})
+            }
+          />
+        </View>
       </View>
 
       <Text style={[styles.section, { color: colors.foreground }]}>Prompts</Text>
@@ -216,8 +229,13 @@ const styles = StyleSheet.create({
   countValue: {
     fontFamily: Fonts.sansSemibold,
   },
-  action: {
+  actions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
     marginTop: Spacing.base,
+  },
+  flex: {
+    flex: 1,
   },
   section: {
     fontFamily: Fonts.serif,
