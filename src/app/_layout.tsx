@@ -79,6 +79,12 @@ function RootLayout() {
     loadAppearance().finally(() => setAppearanceLoaded(true));
   }, []);
 
+  // Nothing is drawn until Paro's fonts are in. On Android, text measured in
+  // the fallback font keeps that size when Inter arrives, which cut labels
+  // short ("photoshoo", "Newes") inside boxes sized for the wrong font. The
+  // splash covers this moment, and the fonts load in a fraction of a second.
+  if (!fontsLoaded) return null;
+
   const navigationTheme = {
     ...(themeName === 'dark' ? DarkTheme : DefaultTheme),
     colors: {
@@ -96,7 +102,7 @@ function RootLayout() {
       <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
         <AuthProvider>
           <ThemeProvider value={navigationTheme}>
-            <RootNavigator assetsReady={fontsLoaded && appearanceLoaded} />
+            <RootNavigator assetsReady={appearanceLoaded} />
             <OfflineBanner />
             {/* 'auto' follows the app's scheme, including the Settings override. */}
             <StatusBar style="auto" />
@@ -113,12 +119,9 @@ function RootLayout() {
  * saved the guard flips and the router moves on to the tabs by itself.
  *
  * The splash stays up until the fonts, the saved appearance and the stored
- * session are all in,
- * so a signed in user never sees a signed out screen flash past.
- *
- * The navigator is rendered from the first frame, underneath the splash.
- * Rendering nothing until then made Expo Router try to update a navigator that
- * did not exist yet, which React reports as an error on every launch.
+ * session are all in, so a signed in user never sees a signed out screen
+ * flash past. The fonts gate the whole tree (see RootLayout); the rest only
+ * hold the splash.
  */
 function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
   const { sessionLoading, needsUsername } = useAuth();
