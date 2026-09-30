@@ -209,7 +209,7 @@ function SaveButton({ uri }: { uri: string }) {
     let file: File | null = null;
     try {
       const MediaLibrary = await import('expo-media-library');
-      const permission = await MediaLibrary.requestPermissionsAsync(true, ['photo']);
+      const permission = await MediaLibrary.requestPermissionsAsync(true);
       if (!permission.granted) {
         Alert.alert('Photos access needed', 'Allow Paro to add photos in Settings to save images.');
         setState('idle');
