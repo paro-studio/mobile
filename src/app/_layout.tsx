@@ -25,11 +25,14 @@ import { useThemeName } from '@/hooks/use-theme';
 import { loadAppearance } from '@/lib/appearance';
 import { watchNetwork } from '@/lib/network';
 import { persistOptions, queryClient } from '@/lib/query-client';
+import { Sentry, startSentry } from '@/lib/sentry';
 import { startSessionRefresh } from '@/lib/supabase';
 
 SplashScreen.preventAutoHideAsync();
 // Before any query runs, so React Query knows when the phone is offline.
 watchNetwork();
+// First thing, so a crash during startup is reported too (release builds only).
+startSentry();
 
 /**
  * Shown instead of a blank screen if anything crashes while drawing, with a
@@ -41,6 +44,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
     SplashScreen.hideAsync();
     if (__DEV__) console.error('Screen crashed', error);
+    Sentry.captureException(error);
   }, [error]);
 
   return (
@@ -55,7 +59,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const themeName = useThemeName();
   const colors = Colors[themeName];
 
@@ -178,3 +182,7 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
     </Stack>
   );
 }
+
+// Sentry.wrap catches errors the crash screen cannot, such as ones outside
+// the React tree, and records which screen was open.
+export default Sentry.wrap(RootLayout);
