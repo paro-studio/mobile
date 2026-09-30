@@ -18,14 +18,18 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { Message } from '@/components/message';
+import { OfflineBanner } from '@/components/offline-banner';
 import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { useThemeName } from '@/hooks/use-theme';
 import { loadAppearance } from '@/lib/appearance';
+import { watchNetwork } from '@/lib/network';
 import { persistOptions, queryClient } from '@/lib/query-client';
 import { startSessionRefresh } from '@/lib/supabase';
 
 SplashScreen.preventAutoHideAsync();
+// Before any query runs, so React Query knows when the phone is offline.
+watchNetwork();
 
 /**
  * Shown instead of a blank screen if anything crashes while drawing, with a
@@ -89,6 +93,7 @@ export default function RootLayout() {
         <AuthProvider>
           <ThemeProvider value={navigationTheme}>
             <RootNavigator assetsReady={fontsLoaded && appearanceLoaded} />
+            <OfflineBanner />
             {/* 'auto' follows the app's scheme, including the Settings override. */}
             <StatusBar style="auto" />
           </ThemeProvider>
