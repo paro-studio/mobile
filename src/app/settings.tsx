@@ -10,7 +10,7 @@ import { FontSize, Fonts, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { setAppearance, useAppearance, type AppearanceChoice } from '@/lib/appearance';
-import { SITE_URL } from '@/lib/share';
+import { DISCORD_URL, SITE_URL } from '@/lib/share';
 
 /**
  * Settings. Community pages that already exist on the
@@ -49,7 +49,15 @@ export default function SettingsScreen() {
 
         <Section title="Community">
           <Row icon="document-text-outline" label="Community guidelines" external onPress={() => openSite('/guidelines')} />
-          <Row icon="chatbubble-ellipses-outline" label="Send feedback" external onPress={() => openSite('/feedback')} />
+          <Row icon="lock-closed-outline" label="Privacy policy" external onPress={() => openSite('/privacy')} />
+          {/* Discord, not the website's /feedback page: that one needs you signed
+              in on the website, and the browser this opens is not. */}
+          <Row
+            icon="chatbubble-ellipses-outline"
+            label="Send feedback on Discord"
+            external
+            onPress={() => Linking.openURL(DISCORD_URL)}
+          />
           <Row
             icon="help-circle-outline"
             label="Contact support"
