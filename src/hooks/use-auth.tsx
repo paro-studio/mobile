@@ -74,6 +74,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user = session?.user ?? null;
 
+  // Lists loaded signed out have no heart state, and their keys do not change
+  // on sign in, so reload them once the account is known.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    for (const queryKey of [['creator-prompts'], ['library'], ['search'], ['related']]) {
+      queryClient.invalidateQueries({ queryKey });
+    }
+  }, [queryClient, userId]);
+
   // Keyed on the id, so a token refresh, which hands over a new session object
   // for the same user, does not reload the profile.
   const profileQuery = useQuery({

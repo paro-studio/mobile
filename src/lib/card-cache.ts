@@ -21,20 +21,20 @@ export function findCard(queryClient: QueryClient, id: string): FeedPrompt | und
   return undefined;
 }
 
-type Counts = Pick<FeedPrompt, 'likeCount' | 'ratingCount' | 'ratingAverage'>;
+type CardChanges = Partial<
+  Pick<FeedPrompt, 'likeCount' | 'ratingCount' | 'ratingAverage' | 'likedByViewer'>
+>;
 
 /**
- * Copies a prompt's like and rating numbers onto its cards and its prompt
- * page data. Without this, liking on the prompt page and going back showed
- * the old count on the card until the list next refreshed.
+ * Copies a prompt's like state and numbers onto its cards and its prompt page
+ * data. Without this, liking on the prompt page and going back showed the old
+ * heart and count on the card until the list next refreshed.
  */
-export function patchCards(queryClient: QueryClient, id: string, counts: Counts) {
+export function patchCards(queryClient: QueryClient, id: string, changes: CardChanges) {
+  const keys = Object.keys(changes) as (keyof CardChanges)[];
   const patch = (prompt: FeedPrompt) =>
-    prompt.id === id &&
-    (prompt.likeCount !== counts.likeCount ||
-      prompt.ratingCount !== counts.ratingCount ||
-      prompt.ratingAverage !== counts.ratingAverage)
-      ? { ...prompt, ...counts }
+    prompt.id === id && keys.some((key) => prompt[key] !== changes[key])
+      ? { ...prompt, ...changes }
       : prompt;
 
   for (const queryKey of CARD_LISTS) {
@@ -42,5 +42,7 @@ export function patchCards(queryClient: QueryClient, id: string, counts: Counts)
       data && { ...data, pages: data.pages.map((page) => page.map(patch)) }
     );
   }
+  // "More like this" keeps plain lists rather than pages.
+  queryClient.setQueriesData<FeedPrompt[]>({ queryKey: ['related'] }, (list) => list?.map(patch));
   queryClient.setQueryData<FeedPrompt | null>(['prompt', id], (prompt) => prompt && patch(prompt));
 }

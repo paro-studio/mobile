@@ -27,6 +27,8 @@ export type FeedPrompt = {
   ratingCount: number;
   /** Null when nobody has rated it yet. */
   ratingAverage: number | null;
+  /** Whether the signed in viewer liked it. Absent when signed out. */
+  likedByViewer?: boolean;
   /** Null only if the profile row is missing, which the foreign key should prevent. */
   creator: {
     username: string | null;
@@ -88,6 +90,28 @@ function toFeedPrompt(row: PromptRow): FeedPrompt {
 export const FEED_PAGE_SIZE = 20;
 
 /**
+ * Marks which cards the signed in viewer has liked, so each card's heart shows
+ * the right state. One request for the whole page, never one per card. The
+ * likes are a nicety: if this fails, the cards still show, just unmarked.
+ */
+async function withViewerLikes(prompts: FeedPrompt[]): Promise<FeedPrompt[]> {
+  if (prompts.length === 0) return prompts;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const viewerId = sessionData.session?.user.id;
+  if (!viewerId) return prompts;
+
+  const { data, error } = await supabase
+    .from('likes')
+    .select('prompt_id')
+    .eq('user_id', viewerId)
+    .in('prompt_id', prompts.map((prompt) => prompt.id));
+
+  if (error) return prompts;
+  const liked = new Set(data.map((row) => row.prompt_id));
+  return prompts.map((prompt) => ({ ...prompt, likedByViewer: liked.has(prompt.id) }));
+}
+
+/**
  * `following` is newest first from the people the viewer follows. Trending is
  * not here: it needs like counts from another table, so it cannot be ordered
  * in one query and still paginate correctly, and that needs a decision.
@@ -137,7 +161,7 @@ export async function getFeedPage(
   const { data, error } = await query.range(from, from + FEED_PAGE_SIZE - 1);
 
   if (error) throw error;
-  return (data as unknown as PromptRow[]).map(toFeedPrompt);
+  return withViewerLikes((data as unknown as PromptRow[]).map(toFeedPrompt));
 }
 
 /** One page of a creator's prompts, newest first, for their profile. */
@@ -151,7 +175,7 @@ export async function getCreatorPromptsPage(userId: string, page: number): Promi
     .range(from, from + FEED_PAGE_SIZE - 1);
 
   if (error) throw error;
-  return (data as unknown as PromptRow[]).map(toFeedPrompt);
+  return withViewerLikes((data as unknown as PromptRow[]).map(toFeedPrompt));
 }
 
 export type LibraryKind = 'saved' | 'liked';
@@ -171,8 +195,11 @@ export async function getLibraryPage(kind: LibraryKind, userId: string, page: nu
     .range(from, from + FEED_PAGE_SIZE - 1);
 
   if (error) throw error;
-  return (data as unknown as { prompt: PromptRow | null }[])
-    .flatMap((row) => (row.prompt ? [toFeedPrompt(row.prompt)] : []));
+  return withViewerLikes(
+    (data as unknown as { prompt: PromptRow | null }[]).flatMap((row) =>
+      row.prompt ? [toFeedPrompt(row.prompt)] : []
+    )
+  );
 }
 
 /**
@@ -404,7 +431,7 @@ export async function searchPrompts(
     .range(from, from + FEED_PAGE_SIZE - 1);
 
   if (error) throw error;
-  return (data as unknown as PromptRow[]).map(toFeedPrompt);
+  return withViewerLikes((data as unknown as PromptRow[]).map(toFeedPrompt));
 }
 
 /**
@@ -431,9 +458,11 @@ export async function getRelatedPrompts(prompt: Pick<FeedPrompt, 'id' | 'tags'>)
   const mine = new Set(prompt.tags);
   const shared = (other: FeedPrompt) => other.tags.filter((tag) => mine.has(tag)).length;
 
-  return (data as unknown as PromptRow[])
-    .map(toFeedPrompt)
-    // Stable sort: equal overlap keeps the most liked order from the database.
-    .sort((a, b) => shared(b) - shared(a))
-    .slice(0, 6);
+  return withViewerLikes(
+    (data as unknown as PromptRow[])
+      .map(toFeedPrompt)
+      // Stable sort: equal overlap keeps the most liked order from the database.
+      .sort((a, b) => shared(b) - shared(a))
+      .slice(0, 6)
+  );
 }

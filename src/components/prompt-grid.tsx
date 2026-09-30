@@ -52,7 +52,8 @@ export function PromptGrid({
       data={prompts}
       masonry
       numColumns={2}
-      optimizeItemArrangement
+      // No optimizeItemArrangement: it rebalances columns whenever a card's
+      // height changes, so cards jumped between columns while scrolling.
       keyExtractor={(item) => item.id}
       onRefresh={
         onRefresh &&

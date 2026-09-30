@@ -104,8 +104,10 @@ export function usePromptSocial(promptId: string) {
       likeCount: counts.likeCount,
       ratingCount: counts.ratingCount,
       ratingAverage: counts.ratingAverage,
+      // Only known signed in; signed out, cards have no heart state to keep.
+      ...(user ? { likedByViewer: counts.liked } : {}),
     });
-  }, [queryClient, promptId, counts]);
+  }, [queryClient, promptId, counts, user]);
 
   const setLiked = useSocialMutation({
     key: ['like', promptId],

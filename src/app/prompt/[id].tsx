@@ -19,6 +19,7 @@ import { useCreator, usePromptSocial } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
 import { sharePrompt } from '@/lib/share';
 import { findCard } from '@/lib/card-cache';
+import { DEFAULT_RATIO, knownRatio } from '@/lib/image-ratios';
 import { claimRatingInvitation } from '@/lib/rating-invitation';
 import { trackView } from '@/lib/view-tracking';
 import {
@@ -64,7 +65,8 @@ export default function PromptScreen() {
     trackView(id);
   }, [id]);
 
-  const [aspectRatio, setAspectRatio] = useState(0.8);
+  // The feed already learned this image's shape, so open at the right height.
+  const [aspectRatio, setAspectRatio] = useState(() => knownRatio(id) ?? DEFAULT_RATIO);
   const [justCopied, setJustCopied] = useState(false);
   const [inviteToRate, setInviteToRate] = useState(false);
   const reduceMotion = useReducedMotion();
