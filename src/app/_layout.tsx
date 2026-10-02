@@ -22,6 +22,7 @@ import { OfflineBanner } from '@/components/offline-banner';
 import { Welcome } from '@/components/welcome';
 import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
+import { useBlockSync } from '@/hooks/use-blocks';
 import { useThemeName } from '@/hooks/use-theme';
 import { loadAppearance } from '@/lib/appearance';
 import { watchNetwork } from '@/lib/network';
@@ -134,6 +135,7 @@ function RootLayout() {
 function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
   const { sessionLoading, needsUsername } = useAuth();
   const ready = assetsReady && !sessionLoading;
+  useBlockSync();
   // "Remove animations" on the phone: screens appear instead of sliding in.
   const reduceMotion = useReducedMotion();
 
@@ -150,6 +152,7 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
         <Stack.Screen name="edit-prompt/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="blocked" />
         <Stack.Screen name="delete-account" />
         <Stack.Screen
           name="prompt-actions/[id]"

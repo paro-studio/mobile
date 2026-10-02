@@ -41,6 +41,7 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Section title="Account">
           <Row icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
+          <Row icon="ban-outline" label="Blocked accounts" onPress={() => router.push('/blocked')} />
         </Section>
 
         <Section title="Appearance">

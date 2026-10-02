@@ -9,6 +9,7 @@ import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/message';
 import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useBlock } from '@/hooks/use-blocks';
 import { useCreator } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
 import { shareProfile } from '@/lib/share';
@@ -26,7 +27,8 @@ const AVATAR = 84;
  * cannot follow yourself (the database refuses it).
  */
 export function ProfileView({ userId, ownAction }: { userId: string; ownAction?: ReactNode }) {
-  const { creator, isPending, error, refetch, isOwn, toggleFollow } = useCreator(userId);
+  const { creator, isPending, refetch, isOwn, toggleFollow } = useCreator(userId);
+  const { blocked, setBlocked, busy } = useBlock(userId);
 
   const prompts = useInfiniteQuery({
     queryKey: ['creator-prompts', userId],
@@ -48,6 +50,31 @@ export function ProfileView({ userId, ownAction }: { userId: string; ownAction?:
         title="Could not load this profile"
         body="Check your connection and try again."
         action={{ label: 'Try again', onPress: () => refetch() }}
+      />
+    );
+  }
+
+  // Someone you blocked: the profile still opens, so you can undo it, but
+  // their prompts stay hidden like everywhere else.
+  if (blocked) {
+    return (
+      <PromptGrid
+        prompts={[]}
+        header={
+          <ProfileHeader
+            creator={creator}
+            action={
+              <Button label="Unblock" variant="outline" loading={busy} onPress={() => setBlocked(false)} />
+            }
+          />
+        }
+        empty={
+          <Message
+            icon="ban-outline"
+            title="You blocked this account"
+            body="Their prompts are hidden from your feed and search. Unblock to see them again."
+          />
+        }
       />
     );
   }

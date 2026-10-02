@@ -9,33 +9,44 @@ import { Button } from '@/components/button';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { reportUser, USER_REPORT_REASONS, type UserReportReason } from '@/services/blocks';
 import { REPORT_REASONS, reportPrompt, type ReportReason } from '@/services/prompts';
 
 const DETAILS_MAX = 500;
 
 /**
- * Report a prompt: the five reasons the database accepts,
- * optional details, one report per user per prompt. Reports are write only,
- * nobody can read them back from the app. Opened signed in only; the prompt
- * page sends signed out users to sign in first.
+ * Report a prompt, or with `type=user` a person: the reasons the database
+ * accepts for each, optional details, one report per user per prompt or
+ * person. Reports are write only, nobody can read them back from the app.
+ * Opened signed in only; the page it is opened from sends signed out users to
+ * sign in first.
  */
 export default function ReportSheet() {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [reason, setReason] = useState<ReportReason | null>(null);
+  const { id, type } = useLocalSearchParams<{ id: string; type?: 'user' }>();
+  const aboutUser = type === 'user';
+  const what = aboutUser ? 'account' : 'prompt';
+  const reasons: readonly { value: string; label: string; description: string }[] = aboutUser
+    ? USER_REPORT_REASONS
+    : REPORT_REASONS;
+
+  const [reason, setReason] = useState<string | null>(null);
   const [details, setDetails] = useState('');
 
   const send = useMutation({
-    mutationFn: () => reportPrompt(user!.id, id, reason!, details),
+    mutationFn: () =>
+      aboutUser
+        ? reportUser(user!.id, id, reason as UserReportReason, details)
+        : reportPrompt(user!.id, id, reason as ReportReason, details),
     onSuccess: (result) => {
       router.back();
       Alert.alert(
         result === 'already' ? 'Already reported' : 'Thanks for reporting',
         result === 'already'
-          ? "You've already reported this prompt. We'll look at it."
-          : "We'll review this prompt against the community guidelines."
+          ? `You've already reported this ${what}. We'll look at it.`
+          : `We'll review this ${what} against the community guidelines.`
       );
     },
     onError: () => Alert.alert('Could not send report', 'Something went wrong. Please try again.'),
@@ -46,11 +57,13 @@ export default function ReportSheet() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + Spacing.lg }]}
       keyboardShouldPersistTaps="handled">
-      <Text style={[styles.title, { color: colors.foreground }]}>Report this prompt</Text>
-      <Text style={[styles.body, { color: colors.mutedForeground }]}>What is wrong with it?</Text>
+      <Text style={[styles.title, { color: colors.foreground }]}>Report this {what}</Text>
+      <Text style={[styles.body, { color: colors.mutedForeground }]}>
+        {aboutUser ? 'What is wrong?' : 'What is wrong with it?'}
+      </Text>
 
       <View accessibilityRole="radiogroup" style={styles.reasons}>
-        {REPORT_REASONS.map((option) => {
+        {reasons.map((option) => {
           const active = reason === option.value;
           return (
             <Pressable

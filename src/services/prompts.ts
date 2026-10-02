@@ -12,6 +12,7 @@
  */
 
 import { PROMPT_COLUMNS, supabase } from '@/lib/supabase';
+import { hiddenCreators } from '@/services/blocks';
 
 export type FeedPrompt = {
   id: string;
@@ -124,6 +125,9 @@ export type FeedSort = 'newest' | 'most_copied' | 'following';
  * Web fetches 100 rows and renders 50 with no way past it, so nobody can reach
  * the 51st prompt. This pages properly with .range().
  *
+ * Creators the viewer has blocked are left out, here and in search and "More
+ * like this", in the query itself so every page still comes back full.
+ *
  * Tags match like web: a prompt shows if it has any of the selected tags, not
  * all of them. Web filters in the browser; this filters in the database, so it
  * reaches every prompt and not just the newest 100.
@@ -153,6 +157,9 @@ export async function getFeedPage(
   }
 
   if (tags.length > 0) query = query.overlaps('tags', [...tags]);
+
+  const blocked = hiddenCreators();
+  if (blocked) query = query.not('user_id', 'in', blocked);
 
   // created_at breaks ties on copy_count, so pages do not shuffle between loads.
   if (sort === 'most_copied') query = query.order('copy_count', { ascending: false });
@@ -426,6 +433,9 @@ export async function searchPrompts(
   if (terms.length > 0) request = request.textSearch('fts', terms.join(' & '), { config: 'english' });
   if (tags.length > 0) request = request.overlaps('tags', [...tags]);
 
+  const blocked = hiddenCreators();
+  if (blocked) request = request.not('user_id', 'in', blocked);
+
   const { data, error } = await request
     .order('created_at', { ascending: false })
     .range(from, from + FEED_PAGE_SIZE - 1);
@@ -444,11 +454,12 @@ export async function searchPrompts(
 export async function getRelatedPrompts(prompt: Pick<FeedPrompt, 'id' | 'tags'>): Promise<FeedPrompt[]> {
   if (prompt.tags.length === 0) return [];
 
-  const { data, error } = await supabase
-    .from('prompts')
-    .select(FEED_COLUMNS)
-    .overlaps('tags', prompt.tags)
-    .neq('id', prompt.id)
+  let request = supabase.from('prompts').select(FEED_COLUMNS).overlaps('tags', prompt.tags).neq('id', prompt.id);
+
+  const blocked = hiddenCreators();
+  if (blocked) request = request.not('user_id', 'in', blocked);
+
+  const { data, error } = await request
     .order('like_count', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(30);
