@@ -8,7 +8,14 @@ import { useAuth } from '@/hooks/use-auth';
  * The one sign in button, used by the You tab and the sign in sheet. Closing
  * the browser is not an error, so only real failures show an alert.
  */
-export function GoogleSignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
+export function GoogleSignInButton({
+  onSignedIn,
+  variant = 'outline',
+}: {
+  onSignedIn?: () => void;
+  /** Filled where signing in is the main thing on the screen. */
+  variant?: 'primary' | 'outline';
+}) {
   const { signInWithGoogle } = useAuth();
   const [busy, setBusy] = useState(false);
 
@@ -28,7 +35,7 @@ export function GoogleSignInButton({ onSignedIn }: { onSignedIn?: () => void }) 
     <Button
       label="Continue with Google"
       icon="logo-google"
-      variant="outline"
+      variant={variant}
       onPress={signIn}
       loading={busy}
     />

@@ -19,11 +19,13 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { Message } from '@/components/message';
 import { OfflineBanner } from '@/components/offline-banner';
+import { Welcome } from '@/components/welcome';
 import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { useThemeName } from '@/hooks/use-theme';
 import { loadAppearance } from '@/lib/appearance';
 import { watchNetwork } from '@/lib/network';
+import { isWelcomeClosed } from '@/lib/welcome';
 import { persistOptions, queryClient } from '@/lib/query-client';
 import { Sentry, startSentry } from '@/lib/sentry';
 import { startSessionRefresh } from '@/lib/supabase';
@@ -73,11 +75,16 @@ function RootLayout() {
 
   useEffect(() => startSessionRefresh(), []);
 
-  // The saved Light or Dark choice, applied before the splash comes down.
-  const [appearanceLoaded, setAppearanceLoaded] = useState(false);
+  // The saved Light or Dark choice, applied before the splash comes down, and
+  // whether this phone has been past the welcome screen, so the feed never
+  // shows for a moment before it. Undefined until both are read.
+  const [welcomeClosed, setWelcomeClosed] = useState<boolean>();
   useEffect(() => {
-    loadAppearance().finally(() => setAppearanceLoaded(true));
+    Promise.all([isWelcomeClosed(), loadAppearance().catch(() => undefined)]).then(([closed]) =>
+      setWelcomeClosed(closed)
+    );
   }, []);
+  const appearanceLoaded = welcomeClosed !== undefined;
 
   // Nothing is drawn until Paro's fonts are in. On Android, text measured in
   // the fallback font keeps that size when Inter arrives, which cut labels
@@ -103,6 +110,7 @@ function RootLayout() {
         <AuthProvider>
           <ThemeProvider value={navigationTheme}>
             <RootNavigator assetsReady={appearanceLoaded} />
+            {welcomeClosed !== undefined && <Welcome closed={welcomeClosed} />}
             <OfflineBanner />
             {/* 'auto' follows the app's scheme, including the Settings override. */}
             <StatusBar style="auto" />
