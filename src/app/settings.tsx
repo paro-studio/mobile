@@ -49,6 +49,7 @@ export default function SettingsScreen() {
 
         <Section title="Community">
           <Row icon="document-text-outline" label="Community guidelines" external onPress={() => openSite('/guidelines')} />
+          <Row icon="reader-outline" label="Terms of use" external onPress={() => openSite('/terms')} />
           <Row icon="lock-closed-outline" label="Privacy policy" external onPress={() => openSite('/privacy')} />
           {/* Discord, not the website's /feedback page: that one needs you signed
               in on the website, and the browser this opens is not. */}

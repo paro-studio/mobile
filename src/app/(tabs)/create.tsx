@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { Message } from '@/components/message';
+import { PostingTerms } from '@/components/posting-terms';
 import { PromptForm, type PromptFormValues } from '@/components/prompt-form';
 import { Screen, ScreenTitle } from '@/components/screen';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
@@ -19,6 +20,7 @@ import {
   getUploadsLeft,
 } from '@/services/prompts';
 import { clearDraft } from '@/lib/drafts';
+import { acceptTerms, hasAcceptedTerms } from '@/lib/terms';
 import { deletePromptImage, uploadPromptImage } from '@/services/storage';
 
 /**
@@ -65,6 +67,14 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
     queryFn: () => getUploadsLeft(userId, verified),
   });
 
+  // The rules are accepted once before a first post. Undefined while it is
+  // being read from the phone, so the form does not flash in first.
+  const terms = useQuery({
+    queryKey: ['terms-accepted', userId],
+    queryFn: () => hasAcceptedTerms(userId),
+    staleTime: Infinity,
+  });
+
   const post = useMutation({
     mutationFn: async ({ image, ...draft }: PromptFormValues) => {
       const imageUrl = await uploadPromptImage(userId, image!);
@@ -99,6 +109,19 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
     // Whatever happened, the count may have moved.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['uploads-left', userId] }),
   });
+
+  if (terms.data === undefined) return <ActivityIndicator style={styles.loading} />;
+
+  if (!terms.data) {
+    return (
+      <PostingTerms
+        onAgree={() => {
+          queryClient.setQueryData(['terms-accepted', userId], true);
+          void acceptTerms(userId);
+        }}
+      />
+    );
+  }
 
   if (allowance.data === 0) {
     return (

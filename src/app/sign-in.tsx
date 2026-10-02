@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { SITE_URL } from '@/lib/share';
+import { GUIDELINES_URL, TERMS_URL } from '@/lib/terms';
 
 /** What the user was trying to do, so the sheet can name the benefit. */
 const REASONS: Record<string, string> = {
@@ -48,13 +48,18 @@ export default function SignInSheet() {
       <View style={styles.action}>
         <GoogleSignInButton onSignedIn={() => router.canGoBack() && router.back()} />
       </View>
-      {/* The website has community guidelines but no terms page yet, so only
-          the guidelines are linked. Add terms here once that page exists. */}
       <Text style={[styles.small, { color: colors.mutedForeground }]}>
         By continuing you agree to the{' '}
         <Text
           style={[styles.link, { color: colors.foreground }]}
-          onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/guidelines`)}
+          onPress={() => WebBrowser.openBrowserAsync(TERMS_URL)}
+          accessibilityRole="link">
+          terms of use
+        </Text>{' '}
+        and{' '}
+        <Text
+          style={[styles.link, { color: colors.foreground }]}
+          onPress={() => WebBrowser.openBrowserAsync(GUIDELINES_URL)}
           accessibilityRole="link">
           community guidelines
         </Text>
