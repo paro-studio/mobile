@@ -10,7 +10,7 @@ import { FontSize, Fonts, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { setAppearance, useAppearance, type AppearanceChoice } from '@/lib/appearance';
-import { DISCORD_URL, SITE_URL } from '@/lib/share';
+import { DISCORD_URL, SITE_URL, SUPPORT_EMAIL } from '@/lib/share';
 
 /**
  * Settings. Community pages that already exist on the
@@ -62,7 +62,7 @@ export default function SettingsScreen() {
             icon="help-circle-outline"
             label="Contact support"
             external
-            onPress={() => Linking.openURL('mailto:support@parostudios.in')}
+            onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
           />
         </Section>
 

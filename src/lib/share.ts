@@ -12,7 +12,10 @@ export const SITE_URL = 'https://www.parostudios.in';
 /** The community Discord, the same invite the website links to. */
 export const DISCORD_URL = 'https://discord.com/invite/zNZ3TAwy73';
 
-export const promptUrl = (id: string) => `${SITE_URL}/prompt/${id}`;
+/** Where support mail goes, the same address the website and the store listing give. */
+export const SUPPORT_EMAIL = 'parostudio2026@gmail.com';
+
+export const promptUrl =(id: string) => `${SITE_URL}/prompt/${id}`;
 
 export const profileUrl = (id: string) => `${SITE_URL}/profile/${id}`;
 
