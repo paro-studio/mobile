@@ -89,8 +89,8 @@
         "@sentry/react-native",
         {
           "url": "https://sentry.io/",
-          "organization": "dhaba",
-          "project": "react-native"
+          "organization": "paro-mobile",
+          "project": "paro-mobile"
         }
       ]
     ],
