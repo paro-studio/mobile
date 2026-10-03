@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -44,6 +44,13 @@ type Shown =
 
 let show: ((dialog: Shown) => void) | null = null;
 
+/** Long enough for Android to take the popup window down. */
+const CLOSE_MS = 120;
+
+// The app is portrait only, so the screen size never changes while it runs.
+const screen = Dimensions.get('screen');
+const screenSize = { width: screen.width, height: screen.height };
+
 export const dialog = {
   alert(title: string, message?: string, buttons?: DialogButton[]) {
     show?.({ kind: 'alert', title, message, buttons: buttons?.length ? buttons : [{ text: 'OK' }] });
@@ -65,10 +72,13 @@ export function DialogHost() {
   }, []);
 
   const dismiss = () => setShown(null);
-  // Close first, then act, so the action may open another dialog.
+  // Close first, then act once the popup window is gone. Android drops a
+  // screen opened while a popup window is still closing, so acting straight
+  // away could leave Report doing nothing. The wait also lets an action open
+  // the next dialog cleanly.
   const choose = (action?: () => void) => {
     setShown(null);
-    action?.();
+    if (action) setTimeout(action, CLOSE_MS);
   };
 
   // Back on Android, or a tap outside, is Cancel. On an alert that only
@@ -90,8 +100,13 @@ export function DialogHost() {
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={cancel}>
-      {shown?.kind === 'alert' && <AlertCard dialog={shown} onChoose={choose} onCancel={cancel} />}
-      {shown?.kind === 'menu' && <MenuSheet dialog={shown} onChoose={choose} onCancel={cancel} />}
+      {/* Sized to the whole screen. Drawn under the status bar, the popup
+          window still measures itself without it, which left the menu sheet
+          floating a status bar's height above the bottom of the screen. */}
+      <View style={screenSize}>
+        {shown?.kind === 'alert' && <AlertCard dialog={shown} onChoose={choose} onCancel={cancel} />}
+        {shown?.kind === 'menu' && <MenuSheet dialog={shown} onChoose={choose} onCancel={cancel} />}
+      </View>
     </Modal>
   );
 }
