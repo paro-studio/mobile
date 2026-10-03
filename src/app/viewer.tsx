@@ -28,6 +28,11 @@ import { Duration, FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/const
  */
 const canSaveToPhotos = requireOptionalNativeModule('ExpoMediaLibraryNext') != null;
 
+/** Every image the app shows lives in the project's public storage. */
+const STORAGE_PREFIX = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`;
+
+const isParoImage = (uri: unknown) => typeof uri === 'string' && uri.startsWith(STORAGE_PREFIX);
+
 const MAX_ZOOM = 4;
 const DOUBLE_TAP_ZOOM = 2.5;
 /** How far down a drag has to go before letting go closes the viewer. */
@@ -47,7 +52,9 @@ export default function ImageViewer() {
   const insets = useSafeAreaInsets();
   const { uri, title } = useLocalSearchParams<{ uri: string; title?: string }>();
   const [chromeVisible, setChromeVisible] = useState(true);
-  const [failed, setFailed] = useState(false);
+  // The address arrives as a route param, and a link from outside the app can
+  // open this screen. Only Paro's own stored images are shown or saved.
+  const [failed, setFailed] = useState(!isParoImage(uri));
   // Springs and timings below already follow the phone's "Remove animations"
   // setting (Reanimated's default); the image fade is ours to switch off.
   const reduceMotion = useReducedMotion();

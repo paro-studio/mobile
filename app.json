@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "in.parostudios.app",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0E1013",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

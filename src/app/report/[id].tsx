@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,6 +51,9 @@ export default function ReportSheet() {
     },
     onError: () => Alert.alert('Could not send report', 'Something went wrong. Please try again.'),
   });
+
+  // A link from outside the app can open this sheet without an account.
+  if (!user) return <Redirect href={{ pathname: '/sign-in', params: { reason: 'report' } }} />;
 
   return (
     <ScrollView

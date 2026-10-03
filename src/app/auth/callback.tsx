@@ -27,9 +27,9 @@ export default function AuthCallback() {
     }
 
     finishSignIn(params)
-      .catch((error) =>
-        Alert.alert('Sign in failed', error instanceof Error ? error.message : 'Please try again.')
-      )
+      // A fixed message: the link can carry its own error text, and anything
+      // can open this screen with a link, so that text is not shown.
+      .catch(() => Alert.alert('Sign in failed', 'Please try again.'))
       .finally(leave);
     // Runs once for the link that opened this screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps

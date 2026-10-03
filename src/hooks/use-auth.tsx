@@ -1,6 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { clearDraft } from '@/lib/drafts';
 import { supabase } from '@/lib/supabase';
@@ -41,14 +41,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
+  /** Who was signed in, for the sign out event, which arrives with no session. */
+  const signedInId = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (event === 'INITIAL_SESSION') return;
-      // Also fires when the session expires, not only on the Sign out button.
-      if (event === 'SIGNED_OUT') queryClient.clear();
+      // Also fires when the session expires, not only on the Sign out button,
+      // so the cache and the half written prompt go here too. Not awaited:
+      // nothing may wait inside this callback.
+      if (event === 'SIGNED_OUT') {
+        queryClient.clear();
+        if (signedInId.current) void clearDraft(signedInId.current);
+      }
+      signedInId.current = nextSession?.user.id;
       setSession(nextSession);
       setSessionLoading(false);
     });
@@ -58,7 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (!cancelled) setSession(data.session);
+        if (cancelled) return;
+        signedInId.current = data.session?.user.id;
+        setSession(data.session);
       })
       .catch((error) => console.error('Could not restore the session', error))
       // Always clears, even on failure, or the app waits forever.

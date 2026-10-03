@@ -3,8 +3,9 @@
  *
  * What it sends: the error and where in the code it happened, the device model
  * and Android version, and the last few things the app did (screens opened,
- * requests made). What it does not: the user's email or any content, and no
- * screen recording. The privacy policy says the same.
+ * which tables were requested). What it does not: the user's email, account
+ * id or any content, what was searched for, console output, and no screen
+ * recording. The privacy policy says the same.
  *
  * The DSN is a public address that only accepts reports, like the Supabase
  * anon key, so it is fine in the code.
@@ -30,7 +31,11 @@ export function startSentry() {
     // the free plan.
     tracesSampleRate: 0,
     beforeBreadcrumb(breadcrumb) {
-      if (typeof breadcrumb.data?.url === 'string') breadcrumb.data.url = scrub(breadcrumb.data.url);
+      // Console output can hold whole error objects, so none of it is sent.
+      if (breadcrumb.category === 'console') return null;
+      // Requests are kept as "which table", without the filters after the ?,
+      // which hold account ids and whatever was typed into search.
+      if (typeof breadcrumb.data?.url === 'string') breadcrumb.data.url = scrub(breadcrumb.data.url).split('?')[0];
       if (typeof breadcrumb.data?.to === 'string') breadcrumb.data.to = scrub(breadcrumb.data.to);
       if (typeof breadcrumb.data?.from === 'string') breadcrumb.data.from = scrub(breadcrumb.data.from);
       if (breadcrumb.message) breadcrumb.message = scrub(breadcrumb.message);
