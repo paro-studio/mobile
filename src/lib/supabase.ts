@@ -21,8 +21,11 @@ import { AppState } from "react-native";
 import { SecureSessionStorage } from "@/lib/secure-storage";
 import type { Database } from "@/types/database.types";
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+// Trimmed: the key saved for store builds once had a line break on the end,
+// and Android refuses to send a header with one in it, so every request
+// failed while development, reading a clean local file, worked fine.
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error(

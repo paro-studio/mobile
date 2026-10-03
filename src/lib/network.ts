@@ -29,7 +29,7 @@ type NetworkState = { isConnected?: boolean; isInternetReachable?: boolean };
 const available = requireOptionalNativeModule('ExpoNetwork') != null;
 
 /** Any answer from here, even an error status, proves the internet is there. */
-const PROBE_URL = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/auth/v1/health`;
+const PROBE_URL = `${process.env.EXPO_PUBLIC_SUPABASE_URL?.trim()}/auth/v1/health`;
 const PROBE_TIMEOUT_MS = 5000;
 /** How often to look again while offline. */
 const RECHECK_MS = 5000;

@@ -30,7 +30,7 @@ import { Duration, FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/const
 const canSaveToPhotos = requireOptionalNativeModule('ExpoMediaLibraryNext') != null;
 
 /** Every image the app shows lives in the project's public storage. */
-const STORAGE_PREFIX = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`;
+const STORAGE_PREFIX = `${process.env.EXPO_PUBLIC_SUPABASE_URL?.trim()}/storage/v1/object/public/`;
 
 const isParoImage = (uri: unknown) => typeof uri === 'string' && uri.startsWith(STORAGE_PREFIX);
 
