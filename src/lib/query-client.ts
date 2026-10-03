@@ -37,12 +37,15 @@ export const queryClient = new QueryClient({
 // opened within 5 minutes is dropped, and with it the saved copy.
 queryClient.setQueryDefaults(['library'], { gcTime: WEEK });
 queryClient.setQueryDefaults(['prompts', 'feed'], { gcTime: WEEK });
+queryClient.setQueryDefaults(['blocks'], { gcTime: WEEK, retry: 3 });
 
-/** The Library lists, and the feed without tag filters. */
+/** The Library lists, the feed without tag filters, and the block list. */
 function keepOffline(query: Query) {
   if (query.state.status !== 'success') return false;
   const [scope, kind, , tags] = query.queryKey;
-  if (scope === 'library') return true;
+  // The block list too, so a blocked creator is left out from the first
+  // request after a restart instead of only once the list has loaded again.
+  if (scope === 'library' || scope === 'blocks') return true;
   return scope === 'prompts' && kind === 'feed' && Array.isArray(tags) && tags.length === 0;
 }
 
@@ -56,5 +59,7 @@ export const persistOptions = {
   // Bump when the shape of a cached row changes, so old saved data is dropped
   // instead of rendered wrong.
   buster: '2',
-  dehydrateOptions: { shouldDehydrateQuery: keepOffline },
+  // Taps waiting for a connection are not saved: after a restart there would
+  // be nothing to run them with, so they would be dropped silently anyway.
+  dehydrateOptions: { shouldDehydrateQuery: keepOffline, shouldDehydrateMutation: () => false },
 };

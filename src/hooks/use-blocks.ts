@@ -17,7 +17,6 @@ function useBlockedIds() {
     queryKey: ['blocks', userId],
     queryFn: () => getBlockedIds(userId!),
     enabled: !!userId,
-    staleTime: Infinity,
   });
 }
 
@@ -65,7 +64,7 @@ export function useBlock(targetId: string) {
     onSuccess: (_result, active) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.setQueryData<string[]>(['blocks', user?.id], (old = []) =>
-        active ? [...old.filter((id) => id !== targetId), targetId] : old.filter((id) => id !== targetId)
+        active ? [targetId, ...old.filter((id) => id !== targetId)] : old.filter((id) => id !== targetId)
       );
       queryClient.invalidateQueries({ queryKey: ['creator', targetId] });
       queryClient.invalidateQueries({ queryKey: ['blocked-accounts'] });

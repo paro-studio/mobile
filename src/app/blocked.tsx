@@ -104,6 +104,7 @@ function Account({ account }: { account: BlockedAccount }) {
       <Pressable
         onPress={() => setBlocked(false)}
         disabled={busy}
+        hitSlop={6}
         style={({ pressed }) => [
           styles.unblock,
           { borderColor: colors.input, opacity: busy ? 0.5 : pressed ? 0.7 : 1 },

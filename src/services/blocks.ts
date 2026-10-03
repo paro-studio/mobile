@@ -12,11 +12,18 @@
 
 import { supabase } from '@/lib/supabase';
 
+/**
+ * The ids travel in the address of every list request, 37 characters each, so
+ * the list is capped well short of where an address gets too long to send.
+ * Past that, the oldest blocks still stand but stop being filtered here.
+ */
+const MAX_HIDDEN = 150;
+
 let hidden: readonly string[] = [];
 
 /** Who the signed in viewer has blocked. Call with [] on sign out. */
 export function setHiddenCreators(ids: readonly string[]) {
-  hidden = ids;
+  hidden = ids.slice(0, MAX_HIDDEN);
 }
 
 /**
@@ -28,7 +35,12 @@ export function hiddenCreators(): string | null {
 }
 
 export async function getBlockedIds(userId: string): Promise<string[]> {
-  const { data, error } = await supabase.from('blocks').select('blocked_id').eq('blocker_id', userId);
+  // Newest first, so the cap above drops the oldest.
+  const { data, error } = await supabase
+    .from('blocks')
+    .select('blocked_id')
+    .eq('blocker_id', userId)
+    .order('created_at', { ascending: false });
   if (error) throw error;
   return data.map((row) => row.blocked_id);
 }
