@@ -58,7 +58,9 @@ export default function PromptScreen() {
   });
   // Offline the request fails, and React Query drops the placeholder with it.
   // A saved prompt is still in the Library cache, so keep showing that copy.
-  const prompt = data ?? (error ? findCard(queryClient, id) : undefined);
+  // Null is an answer, "deleted", and must stay null: treating it as missing
+  // left a deleted prompt on its loading skeleton for good.
+  const prompt = data !== undefined ? data : error ? findCard(queryClient, id) : undefined;
   const { social, toggleLike, toggleSave, rate } = usePromptSocial(id);
 
   useEffect(() => {

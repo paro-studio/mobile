@@ -21,7 +21,7 @@ import {
 } from '@/services/prompts';
 import { clearDraft } from '@/lib/drafts';
 import { acceptTerms, hasAcceptedTerms } from '@/lib/terms';
-import { deletePromptImage, uploadPromptImage } from '@/services/storage';
+import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/services/storage';
 
 /**
  * Post a prompt.
@@ -32,7 +32,7 @@ import { deletePromptImage, uploadPromptImage } from '@/services/storage';
  * failed attempts would soon block uploads altogether.
  */
 export default function CreateScreen() {
-  const { user, profile } = useAuth();
+  const { user, profile, profileError, refetchProfile } = useAuth();
 
   return (
     <Screen>
@@ -42,6 +42,12 @@ export default function CreateScreen() {
       {user ? (
         profile ? (
           <CreateForm userId={user.id} verified={profile.verified} />
+        ) : profileError ? (
+          <Message
+            title="Could not load your account"
+            body="Check your connection and try again."
+            action={{ label: 'Try again', onPress: refetchProfile }}
+          />
         ) : (
           <ActivityIndicator style={styles.loading} />
         )
@@ -97,13 +103,14 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
     },
     onError: (error) => {
       console.warn('Post failed', JSON.stringify(error), error);
+      // The daily limit and an oversized image are the user's to act on, so
+      // their own message is shown. Anything else gets a plain one.
+      const explained = error instanceof DailyLimitError || error instanceof ImageTooLargeError;
       Alert.alert(
         error instanceof DailyLimitError ? 'Daily limit reached' : 'Could not post',
-        error instanceof DailyLimitError
+        explained || __DEV__
           ? error.message
-          : __DEV__
-            ? `${error.message}`
-            : 'Something went wrong. Check your connection and try again.'
+          : 'Something went wrong. Check your connection and try again.'
       );
     },
     // Whatever happened, the count may have moved.

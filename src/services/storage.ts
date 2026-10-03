@@ -42,10 +42,15 @@ async function prepare(image: PickedImage, bucket: Bucket): Promise<ArrayBuffer>
   const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: quality });
   const data = await new File(saved.uri).arrayBuffer();
 
-  if (data.byteLength > bytes) {
-    throw new Error(`That image is still over ${bytes / 1024 / 1024} MB after resizing. Try another.`);
-  }
+  if (data.byteLength > bytes) throw new ImageTooLargeError(bytes);
   return data;
+}
+
+/** The one upload failure the user can fix themselves, so screens show its message as is. */
+export class ImageTooLargeError extends Error {
+  constructor(bytes: number) {
+    super(`That image is still over ${bytes / 1024 / 1024} MB after resizing. Try another.`);
+  }
 }
 
 async function upload(bucket: Bucket, path: string, data: ArrayBuffer, upsert: boolean) {

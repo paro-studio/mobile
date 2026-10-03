@@ -79,7 +79,11 @@ function LibraryGrid({
         isPending ? (
           <GridSkeleton />
         ) : error ? (
-          <Message title="Could not load your library" body="Check your connection and pull down to try again." />
+          <Message
+            title="Could not load your library"
+            body="Check your connection and try again."
+            action={{ label: 'Try again', onPress: () => refetch() }}
+          />
         ) : kind === 'saved' ? (
           <Message
             icon="bookmark-outline"

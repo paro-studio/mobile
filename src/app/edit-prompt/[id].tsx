@@ -9,7 +9,7 @@ import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { getPromptDraft, updatePrompt } from '@/services/prompts';
-import { deletePromptImage, uploadPromptImage } from '@/services/storage';
+import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/services/storage';
 
 /**
  * Edit your own prompt. Loads the prompt text, which only the owner can read,
@@ -52,7 +52,10 @@ export default function EditPromptScreen() {
     },
     onError: (error) => {
       console.warn('Edit failed', JSON.stringify(error), error);
-      Alert.alert('Could not save', __DEV__ ? error.message : 'Something went wrong. Please try again.');
+      Alert.alert(
+        'Could not save',
+        error instanceof ImageTooLargeError || __DEV__ ? error.message : 'Something went wrong. Please try again.'
+      );
     },
   });
 

@@ -33,6 +33,8 @@ export function Message({
       {action && (
         <Pressable
           onPress={action.onPress}
+          // The button is 36 high; this brings the touch area up to 48.
+          hitSlop={6}
           style={[styles.outlineButton, { borderColor: colors.input }]}
           accessibilityRole="button">
           <Text style={[styles.buttonLabel, { color: colors.foreground }]} maxFontSizeMultiplier={MaxFontScale.control}>{action.label}</Text>
