@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
@@ -18,6 +18,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { dialog } from '@/components/dialog';
 import { Duration, FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
 
 /**
@@ -218,7 +219,7 @@ function SaveButton({ uri }: { uri: string }) {
       const MediaLibrary = await import('expo-media-library');
       const permission = await MediaLibrary.requestPermissionsAsync(true);
       if (!permission.granted) {
-        Alert.alert('Photos access needed', 'Allow Paro to add photos in Settings to save images.');
+        dialog.alert('Photos access needed', 'Allow Paro to add photos in Settings to save images.');
         setState('idle');
         return;
       }
@@ -231,7 +232,7 @@ function SaveButton({ uri }: { uri: string }) {
       setTimeout(() => setState('idle'), 1500);
     } catch (error) {
       console.warn('Save image failed', error);
-      Alert.alert('Could not save image', 'Please try again.');
+      dialog.alert('Could not save image', 'Please try again.');
       setState('idle');
     } finally {
       try {

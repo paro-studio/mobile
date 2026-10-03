@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { Message } from '@/components/message';
 import { PromptForm, type PromptFormValues } from '@/components/prompt-form';
 import { Screen } from '@/components/screen';
@@ -52,7 +53,7 @@ export default function EditPromptScreen() {
     },
     onError: (error) => {
       console.warn('Edit failed', JSON.stringify(error), error);
-      Alert.alert(
+      dialog.alert(
         'Could not save',
         error instanceof ImageTooLargeError || __DEV__ ? error.message : 'Something went wrong. Please try again.'
       );

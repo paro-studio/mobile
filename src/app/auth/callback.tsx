@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { useTheme } from '@/hooks/use-theme';
 import { finishSignIn } from '@/services/auth';
 
@@ -29,7 +30,7 @@ export default function AuthCallback() {
     finishSignIn(params)
       // A fixed message: the link can carry its own error text, and anything
       // can open this screen with a link, so that text is not shown.
-      .catch(() => Alert.alert('Sign in failed', 'Please try again.'))
+      .catch(() => dialog.alert('Sign in failed', 'Please try again.'))
       .finally(leave);
     // Runs once for the link that opened this screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps

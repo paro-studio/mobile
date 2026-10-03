@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { dialog } from '@/components/dialog';
 import { FloatingBack } from '@/components/floating-back';
 import { ProfileView } from '@/components/profile-view';
 import { Radius, Spacing, TouchTarget } from '@/constants/theme';
@@ -38,7 +39,7 @@ function MoreMenu({ userId }: { userId: string }) {
   const signIn = (reason: 'report' | 'block') => router.push({ pathname: '/sign-in', params: { reason } });
 
   const confirmBlock = () =>
-    Alert.alert(
+    dialog.alert(
       'Block this account?',
       'You will stop seeing their prompts in your feed and search, and you will unfollow them. They are not told.',
       [
@@ -48,19 +49,24 @@ function MoreMenu({ userId }: { userId: string }) {
     );
 
   const open = () =>
-    Alert.alert('This account', undefined, [
+    dialog.menu(undefined, [
       {
-        text: 'Report',
-        style: 'destructive',
+        text: 'Report account',
+        icon: 'flag-outline',
+        destructive: true,
         onPress: () =>
           user
             ? router.push({ pathname: '/report/[id]', params: { id: userId, type: 'user' } })
             : signIn('report'),
       },
       blocked
-        ? { text: 'Unblock', onPress: () => setBlocked(false) }
-        : { text: 'Block', style: 'destructive', onPress: () => (user ? confirmBlock() : signIn('block')) },
-      { text: 'Cancel', style: 'cancel' },
+        ? { text: 'Unblock account', icon: 'lock-open-outline', onPress: () => setBlocked(false) }
+        : {
+            text: 'Block account',
+            icon: 'ban-outline',
+            destructive: true,
+            onPress: () => (user ? confirmBlock() : signIn('block')),
+          },
     ]);
 
   return (

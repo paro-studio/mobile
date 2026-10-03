@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { findCard, patchCards } from '@/lib/card-cache';
 import type { FeedPrompt } from '@/services/prompts';
@@ -48,7 +48,7 @@ export function useCardLike(prompt: FeedPrompt) {
     },
     onError: (_error, _active, before) => {
       if (before) apply(before);
-      Alert.alert('Something went wrong', 'Your like could not be saved. Please try again.');
+      dialog.alert('Something went wrong', 'Your like could not be saved. Please try again.');
     },
     onSettled: () => {
       // 1 is this one; anything more is still queued behind it.

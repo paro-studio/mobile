@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef } from 'react';
-import { Alert } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { CARD_LISTS } from '@/lib/card-cache';
 import { getBlockedIds, setBlock, setHiddenCreators } from '@/services/blocks';
@@ -70,7 +70,7 @@ export function useBlock(targetId: string) {
       queryClient.invalidateQueries({ queryKey: ['blocked-accounts'] });
     },
     onError: (_error, active) =>
-      Alert.alert(
+      dialog.alert(
         'Something went wrong',
         `This account could not be ${active ? 'blocked' : 'unblocked'}. Please try again.`
       ),

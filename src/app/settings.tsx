@@ -3,8 +3,9 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { Screen, ScreenTitle } from '@/components/screen';
 import { FontSize, Fonts, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -76,7 +77,7 @@ export default function SettingsScreen() {
             busy={signingOut}
             onPress={() =>
               // Confirm, then back to the Feed, signed out and still browsable.
-              Alert.alert('Sign out?', undefined, [
+              dialog.alert('Sign out?', undefined, [
                 { text: 'Cancel', style: 'cancel' },
                 {
                   text: 'Sign out',

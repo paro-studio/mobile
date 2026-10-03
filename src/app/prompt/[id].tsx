@@ -3,10 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { dialog } from '@/components/dialog';
 import { Button } from '@/components/button';
 import { FloatingBack } from '@/components/floating-back';
 import { IconButton } from '@/components/icon-button';
@@ -221,7 +222,7 @@ function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
     try {
       await deletePrompt(prompt.id);
     } catch {
-      Alert.alert('Could not delete', 'Something went wrong. Please try again.');
+      dialog.alert('Could not delete', 'Something went wrong. Please try again.');
       return;
     }
     await deletePromptImage(prompt.imageUrl);
@@ -233,35 +234,35 @@ function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
   };
 
   const confirmDelete = () =>
-    Alert.alert('Delete this prompt?', 'This permanently deletes the prompt and its image.', [
+    dialog.alert('Delete this prompt?', 'This permanently deletes the prompt and its image.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: remove },
     ]);
 
-  const open = () => {
-    if (isOwn) {
-      Alert.alert(prompt.title, undefined, [
-        {
-          text: 'Edit',
-          onPress: () => router.push({ pathname: '/edit-prompt/[id]', params: { id: prompt.id } }),
-        },
-        { text: 'Delete', style: 'destructive', onPress: confirmDelete },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-    } else {
-      Alert.alert(prompt.title, undefined, [
-        {
-          text: 'Report',
-          style: 'destructive',
-          onPress: () =>
-            user
-              ? router.push({ pathname: '/report/[id]', params: { id: prompt.id } })
-              : router.push({ pathname: '/sign-in', params: { reason: 'report' } }),
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-    }
-  };
+  const open = () =>
+    dialog.menu(
+      prompt.title,
+      isOwn
+        ? [
+            {
+              text: 'Edit',
+              icon: 'create-outline',
+              onPress: () => router.push({ pathname: '/edit-prompt/[id]', params: { id: prompt.id } }),
+            },
+            { text: 'Delete', icon: 'trash-outline', destructive: true, onPress: confirmDelete },
+          ]
+        : [
+            {
+              text: 'Report',
+              icon: 'flag-outline',
+              destructive: true,
+              onPress: () =>
+                user
+                  ? router.push({ pathname: '/report/[id]', params: { id: prompt.id } })
+                  : router.push({ pathname: '/sign-in', params: { reason: 'report' } }),
+            },
+          ]
+    );
 
   return (
     <Pressable

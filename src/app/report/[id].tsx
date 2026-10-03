@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { dialog } from '@/components/dialog';
 import { Button } from '@/components/button';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -42,14 +43,14 @@ export default function ReportSheet() {
         : reportPrompt(user!.id, id, reason as ReportReason, details),
     onSuccess: (result) => {
       router.back();
-      Alert.alert(
+      dialog.alert(
         result === 'already' ? 'Already reported' : 'Thanks for reporting',
         result === 'already'
           ? `You've already reported this ${what}. We'll look at it.`
           : `We'll review this ${what} against the community guidelines.`
       );
     },
-    onError: () => Alert.alert('Could not send report', 'Something went wrong. Please try again.'),
+    onError: () => dialog.alert('Could not send report', 'Something went wrong. Please try again.'),
   });
 
   // A link from outside the app can open this sheet without an account.

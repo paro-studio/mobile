@@ -1,17 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -48,17 +40,17 @@ export default function DeleteAccountScreen() {
       await deleteAccount();
     } catch (error) {
       setBusy(false);
-      Alert.alert('Account not deleted', error instanceof Error ? error.message : 'Try again.');
+      dialog.alert('Account not deleted', error instanceof Error ? error.message : 'Try again.');
       return;
     }
     // The server session is gone; this clears the phone (session, cache, draft).
     await signOut();
     router.dismissTo('/');
-    Alert.alert('Account deleted', 'Your account and everything in it has been removed.');
+    dialog.alert('Account deleted', 'Your account and everything in it has been removed.');
   };
 
   const confirm = () =>
-    Alert.alert(
+    dialog.alert(
       'Delete your account?',
       'This cannot be undone.',
       [

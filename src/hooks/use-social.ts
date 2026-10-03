@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Alert } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { patchCards } from '@/lib/card-cache';
 import { getCreator, type Creator } from '@/services/profiles';
@@ -61,7 +61,7 @@ function useSocialMutation<TVars>({
       await queryClient.cancelQueries({ queryKey });
       optimistic(vars);
     },
-    onError: () => Alert.alert('Something went wrong', failure),
+    onError: () => dialog.alert('Something went wrong', failure),
     onSettled: () => {
       // 1 is this mutation itself. Anything more is still queued behind it.
       if (queryClient.isMutating({ mutationKey: key }) > 1) return;

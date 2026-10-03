@@ -2,8 +2,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { getPromptText, recordCopy } from '@/services/prompts';
 
@@ -44,7 +44,7 @@ export function useCopyPrompt() {
     } catch (error) {
       console.warn('Copy failed', error);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Could not copy', 'Check your connection and try again.');
+      dialog.alert('Could not copy', 'Check your connection and try again.');
       setState('idle');
       return false;
     }

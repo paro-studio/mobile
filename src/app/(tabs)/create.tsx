@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { Message } from '@/components/message';
 import { PostingTerms } from '@/components/posting-terms';
@@ -106,7 +107,7 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
       // The daily limit and an oversized image are the user's to act on, so
       // their own message is shown. Anything else gets a plain one.
       const explained = error instanceof DailyLimitError || error instanceof ImageTooLargeError;
-      Alert.alert(
+      dialog.alert(
         error instanceof DailyLimitError ? 'Daily limit reached' : 'Could not post',
         explained || __DEV__
           ? error.message

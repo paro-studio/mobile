@@ -17,6 +17,7 @@ import { Appearance, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { DialogHost } from '@/components/dialog';
 import { Message } from '@/components/message';
 import { OfflineBanner } from '@/components/offline-banner';
 import { Welcome } from '@/components/welcome';
@@ -113,6 +114,8 @@ function RootLayout() {
             <RootNavigator assetsReady={appearanceLoaded} />
             {welcomeClosed !== undefined && <Welcome closed={welcomeClosed} />}
             <OfflineBanner />
+            {/* Last, so a popup covers everything, the welcome screen included. */}
+            <DialogHost />
             {/* 'auto' follows the app's scheme, including the Settings override. */}
             <StatusBar style="auto" />
           </ThemeProvider>

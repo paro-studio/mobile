@@ -4,18 +4,9 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
@@ -83,7 +74,7 @@ function EditForm({ userId, creator }: { userId: string; creator: Creator }) {
       router.back();
     },
     onError: (error) =>
-      Alert.alert(
+      dialog.alert(
         'Could not save',
         error instanceof ProfileFieldError ? error.message : 'Something went wrong. Please try again.'
       ),

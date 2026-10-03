@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { Button } from '@/components/button';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -25,7 +25,7 @@ export function GoogleSignInButton({
       const result = await signInWithGoogle();
       if (result === 'signed_in') onSignedIn?.();
     } catch (error) {
-      Alert.alert('Sign in failed', error instanceof Error ? error.message : 'Please try again.');
+      dialog.alert('Sign in failed', error instanceof Error ? error.message : 'Please try again.');
     } finally {
       setBusy(false);
     }

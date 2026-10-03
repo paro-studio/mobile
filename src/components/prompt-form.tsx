@@ -3,18 +3,9 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  Alert,
-  AppState,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { dialog } from '@/components/dialog';
 import { Button } from '@/components/button';
 import { AI_TOOLS, FEATURED_AI_TOOL, isKnownTool, OTHER_AI_TOOL } from '@/constants/ai-tools';
 import { STANDARD_TAGS } from '@/constants/tags';
@@ -153,7 +144,7 @@ export function PromptForm({
     if (source === 'camera') {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Camera access needed', 'Allow Paro to use the camera in Settings.');
+        dialog.alert('Camera access needed', 'Allow Paro to use the camera in Settings.');
         return;
       }
     }
@@ -168,10 +159,9 @@ export function PromptForm({
   };
 
   const chooseImage = () =>
-    Alert.alert('Add an image', undefined, [
-      { text: 'Photo library', onPress: () => pick('library') },
-      { text: 'Take a photo', onPress: () => pick('camera') },
-      { text: 'Cancel', style: 'cancel' },
+    dialog.menu('Add an image', [
+      { text: 'Photo library', icon: 'images-outline', onPress: () => pick('library') },
+      { text: 'Take a photo', icon: 'camera-outline', onPress: () => pick('camera') },
     ]);
 
   const toggleTag = (tag: string) =>
