@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -10,6 +11,7 @@ import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { GUIDELINES_URL, PRIVACY_URL, TERMS_URL } from '@/lib/terms';
 
 /**
  * The You tab. Signed out it is the sign in screen, signed in it is the user's
@@ -23,6 +25,15 @@ export default function YouScreen() {
 function SignedOut() {
   const colors = useTheme();
 
+  const link = (label: string, url: string) => (
+    <Text
+      style={[styles.link, { color: colors.foreground }]}
+      onPress={() => WebBrowser.openBrowserAsync(url)}
+      accessibilityRole="link">
+      {label}
+    </Text>
+  );
+
   return (
     <View style={styles.centre}>
       <Image source={require('@/assets/images/logo.webp')} style={styles.logo} contentFit="contain" />
@@ -33,6 +44,10 @@ function SignedOut() {
       <View style={styles.action}>
         <GoogleSignInButton />
       </View>
+      <Text style={[styles.small, { color: colors.mutedForeground }]}>
+        By continuing you agree to the {link('terms of use', TERMS_URL)} and{' '}
+        {link('community guidelines', GUIDELINES_URL)}. See the {link('privacy policy', PRIVACY_URL)}.
+      </Text>
     </View>
   );
 }
@@ -91,5 +106,15 @@ const styles = StyleSheet.create({
   action: {
     alignSelf: 'stretch',
     marginTop: Spacing.base,
+  },
+  small: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
+  },
+  link: {
+    textDecorationLine: 'underline',
   },
 });

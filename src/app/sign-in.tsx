@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { GUIDELINES_URL, TERMS_URL } from '@/lib/terms';
+import { GUIDELINES_URL, PRIVACY_URL, TERMS_URL } from '@/lib/terms';
 
 /** What the user was trying to do, so the sheet can name the benefit. */
 const REASONS: Record<string, string> = {
@@ -63,6 +63,13 @@ export default function SignInSheet() {
           onPress={() => WebBrowser.openBrowserAsync(GUIDELINES_URL)}
           accessibilityRole="link">
           community guidelines
+        </Text>
+        . See the{' '}
+        <Text
+          style={[styles.link, { color: colors.foreground }]}
+          onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)}
+          accessibilityRole="link">
+          privacy policy
         </Text>
         .
       </Text>

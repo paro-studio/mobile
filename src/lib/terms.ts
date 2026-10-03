@@ -13,6 +13,7 @@ import { SITE_URL } from '@/lib/share';
 
 export const TERMS_URL = `${SITE_URL}/terms`;
 export const GUIDELINES_URL = `${SITE_URL}/guidelines`;
+export const PRIVACY_URL = `${SITE_URL}/privacy`;
 
 /**
  * The date of the terms agreed to. Change it when the terms change in a way

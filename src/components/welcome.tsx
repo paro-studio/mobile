@@ -34,7 +34,7 @@ import {
 } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
-import { GUIDELINES_URL, TERMS_URL } from "@/lib/terms";
+import { GUIDELINES_URL, PRIVACY_URL, TERMS_URL } from "@/lib/terms";
 import { closeWelcome } from "@/lib/welcome";
 import { getFeedPage } from "@/services/prompts";
 
@@ -72,8 +72,12 @@ export function Welcome({ closed }: { closed: boolean }) {
   });
 
   // Signing in, here or from an earlier install, is the end of the welcome.
+  // Closed in memory as well as on the phone, or signing out later in the
+  // same session would bring it back over the feed.
   useEffect(() => {
-    if (user) void closeWelcome();
+    if (!user) return;
+    setOpen(false);
+    void closeWelcome();
   }, [user]);
 
   if (!open || user || sessionLoading || pathname !== "/") return null;
@@ -177,7 +181,8 @@ export function Welcome({ closed }: { closed: boolean }) {
 
         <Text style={[styles.small, { color: colors.mutedForeground }]}>
           By continuing you agree to the {link("terms of use", TERMS_URL)} and{" "}
-          {link("community guidelines", GUIDELINES_URL)}.
+          {link("community guidelines", GUIDELINES_URL)}. See the{" "}
+          {link("privacy policy", PRIVACY_URL)}.
         </Text>
       </View>
     </Animated.View>
