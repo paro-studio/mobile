@@ -368,6 +368,7 @@ export const REPORT_REASONS = [
   { value: 'spam', label: 'Spam', description: 'Repetitive, low-quality, or unsolicited content' },
   { value: 'misleading', label: 'Misleading', description: 'False, deceptive, or inaccurate information' },
   { value: 'inappropriate', label: 'Inappropriate', description: 'Offensive, harmful, or violates community guidelines' },
+  { value: 'impersonation', label: 'Shows a real person', description: 'Uses my image or someone else\'s without consent, or pretends to be them' },
   { value: 'copyright', label: 'Copyright', description: 'Reproduces copyrighted work without permission' },
   { value: 'other', label: 'Other', description: 'Something else not listed above' },
 ] as const;

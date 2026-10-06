@@ -19,7 +19,7 @@ export const PRIVACY_URL = `${SITE_URL}/privacy`;
  * The date of the terms agreed to. Change it when the terms change in a way
  * people should accept again, and everyone is asked once more.
  */
-const TERMS_VERSION = '2026-10-03';
+const TERMS_VERSION = '2026-10-07';
 
 const keyFor = (userId: string) => `paro:terms-accepted:${userId}`;
 

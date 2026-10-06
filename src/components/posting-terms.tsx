@@ -11,6 +11,7 @@ import { GUIDELINES_URL, TERMS_URL } from '@/lib/terms';
 const RULES = [
   'Post only images you made, and prompts you wrote or may share.',
   'Anyone signed in can copy the prompts you post.',
+  'A real person in an image must be you, or must have agreed to it.',
   'No nudity, sexual content or graphic violence.',
   'No harassment, hate, spam or other people’s private details.',
 ];
