@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -37,6 +38,11 @@ import { DISCORD_URL, SITE_URL, SUPPORT_EMAIL } from '@/lib/share';
  * Delete account is required by Google Play and the App Store. It runs the
  * delete-account Edge Function in the web repo (web #134).
  */
+// The store build number, so a tester can say exactly which build they are on.
+// Read straight from the native side, which is missing in some older builds.
+const BUILD: string | undefined =
+  requireOptionalNativeModule('ExpoApplication')?.nativeBuildVersion ?? undefined;
+
 export default function SettingsScreen() {
   const colors = useTheme();
   const { signOut } = useAuth();
@@ -124,6 +130,7 @@ export default function SettingsScreen() {
 
         <Text style={[styles.version, { color: colors.mutedForeground }]}>
           Paro {Constants.expoConfig?.version}
+          {BUILD ? ` (${BUILD})` : ''}
         </Text>
       </ScrollView>
     </Screen>
