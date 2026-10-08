@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { dialog } from '@/components/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { patchCards } from '@/lib/card-cache';
+import { offerNotifications } from '@/lib/notifications';
 import { getCreator, type Creator } from '@/services/profiles';
 import {
   getPromptSocial,
@@ -199,6 +200,12 @@ export function useCreator(userId: string) {
     ...query,
     creator,
     isOwn: !!user && user.id === userId,
-    toggleFollow: () => creator && setFollowing(!creator.followedByViewer),
+    toggleFollow: () => {
+      if (!creator) return;
+      const follow = !creator.followedByViewer;
+      setFollowing(follow);
+      // Signed out, the tap opened the sign in sheet and followed nobody.
+      if (follow && user) void offerNotifications('followed');
+    },
   };
 }

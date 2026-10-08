@@ -21,6 +21,7 @@ import {
   getUploadsLeft,
 } from '@/services/prompts';
 import { clearDraft } from '@/lib/drafts';
+import { offerNotifications } from '@/lib/notifications';
 import { acceptTerms, hasAcceptedTerms } from '@/lib/terms';
 import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/services/storage';
 
@@ -101,6 +102,8 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
       }
       setFormKey((key) => key + 1);
       router.push({ pathname: '/prompt/[id]', params: { id } });
+      // Having just posted is when "tell me who likes it" means something.
+      void offerNotifications('posted');
     },
     onError: (error) => {
       console.warn('Post failed', JSON.stringify(error), error);

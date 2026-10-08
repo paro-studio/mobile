@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { clearDraft } from '@/lib/drafts';
+import { forgetPhone, registerPhone } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import * as auth from '@/services/auth';
 
@@ -103,8 +104,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   });
 
+  // This phone gets the signed in account's notifications. Waits for the
+  // profile: a brand new account has no profile row for the first moment,
+  // and the server ties a phone to one. Does nothing unless notifications
+  // have been turned on.
+  const profileId = user ? profileQuery.data?.id : undefined;
+  useEffect(() => {
+    if (profileId) void registerPhone();
+  }, [profileId]);
+
   const signOut = async () => {
     const signedOutId = session?.user.id;
+    // First, while there is still a session to prove whose phone this is.
+    await forgetPhone();
     await auth.signOut();
     // A half written prompt is private to this account, like its saves.
     if (signedOutId) await clearDraft(signedOutId);

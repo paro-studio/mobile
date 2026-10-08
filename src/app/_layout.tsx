@@ -27,6 +27,7 @@ import { useBlockSync } from '@/hooks/use-blocks';
 import { useThemeName } from '@/hooks/use-theme';
 import { loadAppearance } from '@/lib/appearance';
 import { watchNetwork } from '@/lib/network';
+import { startNotifications, useNotificationTaps } from '@/lib/notifications';
 import { isWelcomeClosed } from '@/lib/welcome';
 import { persistOptions, queryClient } from '@/lib/query-client';
 import { Sentry, startSentry } from '@/lib/sentry';
@@ -35,6 +36,8 @@ import { startSessionRefresh } from '@/lib/supabase';
 SplashScreen.preventAutoHideAsync();
 // Before any query runs, so React Query knows when the phone is offline.
 watchNetwork();
+// How a notification behaves while the app is open, and its Android channel.
+startNotifications();
 // First thing, so a crash during startup is reported too (release builds only).
 startSentry();
 
@@ -139,6 +142,7 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
   const { sessionLoading, needsUsername } = useAuth();
   const ready = assetsReady && !sessionLoading;
   useBlockSync();
+  useNotificationTaps();
   // "Remove animations" on the phone: screens appear instead of sliding in.
   const reduceMotion = useReducedMotion();
 

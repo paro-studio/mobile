@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "790707267755",
+    "project_id": "paro-5a641",
+    "storage_bucket": "paro-5a641.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:790707267755:android:d1fdfb7187d39a0b2aefee",
+        "android_client_info": {
+          "package_name": "in.parostudios.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBUYuww1r1G6ZPAWE2LVrqN0YL8fPOVrKc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

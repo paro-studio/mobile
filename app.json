@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "in.parostudios.app",
+      "googleServicesFile": "./google-services.json",
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0E1013",
@@ -83,6 +84,14 @@
           "savePhotosPermission": "Paro saves images you choose to download to your photos.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": []
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#C9A45C",
+          "defaultChannel": "default"
         }
       ],
       [

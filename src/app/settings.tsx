@@ -2,8 +2,18 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  AppState,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 
 import { dialog } from '@/components/dialog';
 import { Screen, ScreenTitle } from '@/components/screen';
@@ -11,6 +21,13 @@ import { FontSize, Fonts, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { setAppearance, useAppearance, type AppearanceChoice } from '@/lib/appearance';
+import {
+  disableNotifications,
+  enableNotifications,
+  notificationsState,
+  openPhoneNotificationSettings,
+  type NotificationsState,
+} from '@/lib/notifications';
 import { DISCORD_URL, SITE_URL, SUPPORT_EMAIL } from '@/lib/share';
 
 /**
@@ -44,6 +61,8 @@ export default function SettingsScreen() {
           <Row icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row icon="ban-outline" label="Blocked accounts" onPress={() => router.push('/blocked')} />
         </Section>
+
+        <NotificationsSection />
 
         <Section title="Appearance">
           <AppearancePicker />
@@ -119,6 +138,77 @@ function Section({ title, children }: { title?: string; children: React.ReactNod
       {title && <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>{title}</Text>}
       <View style={[styles.group, { borderColor: colors.border }]}>{children}</View>
     </View>
+  );
+}
+
+/**
+ * One switch for notifications. Hidden in a build that has none. The phone's
+ * own permission sits above this switch: once refused there, only the phone's
+ * settings can allow it again, so that is where the switch sends people.
+ */
+function NotificationsSection() {
+  const colors = useTheme();
+  const [state, setState] = useState<NotificationsState>();
+  const [busy, setBusy] = useState(false);
+
+  // Read again whenever the app comes back to the front: the person may have
+  // just changed the permission in the phone's settings.
+  useEffect(() => {
+    let current = true;
+    const read = () => notificationsState().then((next) => current && setState(next));
+    read();
+    const subscription = AppState.addEventListener('change', (next) => next === 'active' && read());
+    return () => {
+      current = false;
+      subscription.remove();
+    };
+  }, []);
+
+  if (!state || state === 'unavailable') return null;
+
+  const toggle = async (on: boolean) => {
+    if (on && state === 'blocked') {
+      dialog.alert(
+        'Notifications are blocked',
+        'Paro is not allowed to send notifications on this phone. You can allow it in the phone\'s settings.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open settings', onPress: openPhoneNotificationSettings },
+        ]
+      );
+      return;
+    }
+
+    setBusy(true);
+    try {
+      if (on) await enableNotifications();
+      else await disableNotifications();
+      setState(await notificationsState());
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section title="Notifications">
+      <View style={styles.row}>
+        <Ionicons name="notifications-outline" size={20} color={colors.foreground} />
+        <View style={styles.rowText}>
+          <Text style={[styles.rowLabel, { color: colors.foreground }]}>Notifications</Text>
+          <Text style={[styles.rowHint, { color: colors.mutedForeground }]}>
+            New followers, likes on your prompts, and new prompts from people you follow
+          </Text>
+        </View>
+        <Switch
+          value={state === 'on'}
+          onValueChange={toggle}
+          disabled={busy}
+          trackColor={{ false: colors.input, true: colors.gold }}
+          thumbColor={colors.background}
+          accessibilityLabel="Notifications"
+        />
+      </View>
+    </Section>
   );
 }
 
@@ -235,6 +325,16 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Fonts.sans,
     fontSize: FontSize.base,
+  },
+  rowText: {
+    flex: 1,
+    gap: 2,
+    paddingVertical: Spacing.md,
+  },
+  rowHint: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+    lineHeight: 18,
   },
   version: {
     fontFamily: Fonts.sans,
