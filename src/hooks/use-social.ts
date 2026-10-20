@@ -197,7 +197,8 @@ export function useCreator(userId: string) {
               followerCount: Math.max(0, old.followerCount + (active ? 1 : -1)),
             }
       ),
-    alsoInvalidate: [['prompts', 'feed', 'following']],
+    // Your own profile's "following" count changes too.
+    alsoInvalidate: [['prompts', 'feed', 'following'], ['creator', user?.id]],
     failure: 'The follow could not be saved. Please try again.',
     haptic: () => Haptics.selectionAsync(),
   });

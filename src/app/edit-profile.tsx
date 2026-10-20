@@ -16,7 +16,7 @@ import { useCreator } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
 import { USERNAME_PATTERN } from '@/services/auth';
 import { ProfileFieldError, updateProfile, type Creator } from '@/services/profiles';
-import { uploadAvatar, uploadBanner, type PickedImage } from '@/services/storage';
+import { PictureLimitError, uploadAvatar, uploadBanner, type PickedImage } from '@/services/storage';
 
 /** Web's form limits, below the database's 100 and 500. */
 const NAME_MAX = 50;
@@ -28,6 +28,7 @@ const BIO_MAX = 300;
  * picked, so backing out changes nothing.
  */
 export default function EditProfileScreen() {
+  const colors = useTheme();
   const { user } = useAuth();
   const { creator, isPending, refetch } = useCreator(user?.id ?? '');
 
@@ -44,7 +45,7 @@ export default function EditProfileScreen() {
     <Screen bottom>
       <Header />
       {isPending ? (
-        <ActivityIndicator style={styles.loading} />
+        <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />
       ) : (
         <Message
           title="Could not load your profile"
@@ -88,6 +89,9 @@ function EditForm({ userId, creator }: { userId: string; creator: Creator }) {
     : null;
 
   const save = useMutation({
+    // Try now even if the phone looks offline, and fail with a message,
+    // rather than wait silently behind a spinner for a connection.
+    networkMode: 'always',
     mutationFn: async () => {
       // The words first: a taken username or a field the database refuses
       // fails here, before anything is uploaded. Pictures replace the file
@@ -113,7 +117,9 @@ function EditForm({ userId, creator }: { userId: string; creator: Creator }) {
     onError: (error) =>
       dialog.alert(
         'Could not save',
-        error instanceof ProfileFieldError ? error.message : 'Something went wrong. Please try again.'
+        error instanceof ProfileFieldError || error instanceof PictureLimitError
+          ? error.message
+          : 'Something went wrong. Please try again.'
       ),
   });
 

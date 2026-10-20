@@ -67,6 +67,8 @@ export function useBlock(targetId: string) {
         active ? [targetId, ...old.filter((id) => id !== targetId)] : old.filter((id) => id !== targetId)
       );
       queryClient.invalidateQueries({ queryKey: ['creator', targetId] });
+      // Blocking also unfollows, so your own "following" count may change.
+      queryClient.invalidateQueries({ queryKey: ['creator', user?.id] });
       queryClient.invalidateQueries({ queryKey: ['blocked-accounts'] });
     },
     onError: (_error, active) =>

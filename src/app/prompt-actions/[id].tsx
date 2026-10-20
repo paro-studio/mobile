@@ -27,7 +27,7 @@ export default function PromptActionsSheet() {
   const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const { data: prompt } = useQuery({
+  const { data: prompt, error, isPending } = useQuery({
     queryKey: ['prompt', id],
     queryFn: () => getPrompt(id),
     placeholderData: () => findCard(queryClient, id),
@@ -43,9 +43,18 @@ export default function PromptActionsSheet() {
   const signInFor = (reason: string) => closeThen({ pathname: '/sign-in', params: { reason } });
 
   if (!prompt) {
+    // Null is "deleted"; an error is a failed load. Both get words, not a
+    // spinner that never ends.
+    const gone = prompt === null;
     return (
       <View style={[styles.sheet, styles.loading, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.mutedForeground} />
+        {isPending && !gone ? (
+          <ActivityIndicator color={colors.mutedForeground} />
+        ) : (
+          <Text style={[styles.unavailable, { color: colors.mutedForeground }]}>
+            {gone || !error ? 'This prompt is no longer available.' : 'Could not load this prompt. Check your connection.'}
+          </Text>
+        )}
       </View>
     );
   }
@@ -144,6 +153,12 @@ const styles = StyleSheet.create({
   sheet: {
     paddingTop: Spacing.lg,
     paddingHorizontal: Spacing.sm,
+  },
+  unavailable: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.base,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.base,
   },
   loading: {
     minHeight: 120,

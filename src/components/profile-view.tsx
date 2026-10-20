@@ -110,6 +110,12 @@ export function ProfileView({ userId, ownAction }: { userId: string; ownAction?:
       empty={
         prompts.isPending ? (
           <GridSkeleton />
+        ) : prompts.error ? (
+          <Message
+            title="Could not load the prompts"
+            body="Check your connection and pull down to try again."
+            action={{ label: 'Try again', onPress: () => prompts.refetch() }}
+          />
         ) : (
           <Message
             icon="images-outline"

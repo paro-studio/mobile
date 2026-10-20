@@ -55,6 +55,9 @@ export function PromptGrid({
       // No optimizeItemArrangement: it rebalances columns whenever a card's
       // height changes, so cards jumped between columns while scrolling.
       keyExtractor={(item) => item.id}
+      // With the search keyboard open, the first tap on a card opens it,
+      // instead of only closing the keyboard.
+      keyboardShouldPersistTaps="handled"
       onRefresh={
         onRefresh &&
         (() => {

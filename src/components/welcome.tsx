@@ -5,6 +5,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -132,8 +133,17 @@ export function Welcome({ closed }: { closed: boolean }) {
         <Fade color={colors.background} />
       </View>
 
-      <View
-        style={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
+      {/* Scrolls only when it does not fit: at the largest text sizes the
+          words and buttons are taller than a small phone, and the wall of
+          pictures above gives way first. */}
+      <ScrollView
+        style={styles.contentScroll}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + Spacing.lg },
+        ]}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
       >
         <View style={styles.brand}>
           <Image
@@ -184,7 +194,7 @@ export function Welcome({ closed }: { closed: boolean }) {
           {link("community guidelines", GUIDELINES_URL)}. See the{" "}
           {link("privacy policy", PRIVACY_URL)}.
         </Text>
-      </View>
+      </ScrollView>
     </Animated.View>
   );
 }
@@ -293,6 +303,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: "55%",
+  },
+  contentScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   content: {
     paddingHorizontal: Spacing.lg,

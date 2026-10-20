@@ -4,6 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -149,6 +150,8 @@ export default function ImageViewer() {
 
   return (
     <View style={styles.root}>
+      {/* Light icons over the black backdrop, whatever the app's theme. */}
+      <StatusBar style="light" />
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
 
       <GestureDetector gesture={gesture}>

@@ -37,7 +37,7 @@ function SignedOut() {
   return (
     <View style={styles.centre}>
       <Image source={require('@/assets/images/logo.webp')} style={styles.logo} contentFit="contain" />
-      <Text style={[styles.title, { color: colors.foreground }]}>Join PARO</Text>
+      <Text style={[styles.title, { color: colors.foreground }]}>Join Paro</Text>
       <Text style={[styles.body, { color: colors.mutedForeground }]}>
         Sign in to copy prompts, save the ones you love, and share your own.
       </Text>

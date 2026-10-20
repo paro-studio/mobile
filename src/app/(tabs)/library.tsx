@@ -116,6 +116,7 @@ function Switcher({ value, onChange }: { value: LibraryKind; onChange: (kind: Li
           <Pressable
             key={kind}
             onPress={() => onChange(kind)}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={[styles.segment, active && { backgroundColor: colors.background }]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}>

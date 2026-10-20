@@ -49,7 +49,7 @@ export default function BlockedScreen() {
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           accounts.isPending ? (
-            <ActivityIndicator style={styles.loading} />
+            <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />
           ) : accounts.error ? (
             <Message
               title="Could not load this list"

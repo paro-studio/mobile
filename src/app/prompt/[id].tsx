@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -77,6 +77,11 @@ export default function PromptScreen() {
   // Offsets inside the scroll content, so Rate can scroll to the stars.
   const bodyY = useRef(0);
   const ratingY = useRef(0);
+  // The image runs up under the status bar. Once it has scrolled away, the
+  // words would slide under the clock instead, so a strip of page colour is
+  // put behind the status bar from that point on.
+  const imageHeight = useRef(0);
+  const [pastImage, setPastImage] = useState(false);
 
   // After a copy, once per account and prompt, and only if not rated yet.
   const afterCopy = async () => {
@@ -113,8 +118,16 @@ export default function PromptScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: Spacing.xl }}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ paddingBottom: Spacing.xl }}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          const past = event.nativeEvent.contentOffset.y > imageHeight.current - insets.top;
+          if (past !== pastImage) setPastImage(past);
+        }}>
         <Pressable
+          onLayout={(event) => (imageHeight.current = event.nativeEvent.layout.height)}
           onPress={openViewer}
           accessibilityRole="imagebutton"
           accessibilityLabel={`${prompt.title}, open image`}>
@@ -179,6 +192,12 @@ export default function PromptScreen() {
         <MoreLikeThis prompt={prompt} />
       </ScrollView>
 
+      {pastImage && (
+        <View
+          pointerEvents="none"
+          style={[styles.statusBarBackdrop, { height: insets.top, backgroundColor: colors.background }]}
+        />
+      )}
       <FloatingBack />
       <MoreMenu prompt={prompt} isOwn={isOwn} />
 
@@ -217,16 +236,26 @@ function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const [deleting, setDeleting] = useState(false);
 
   const remove = async () => {
+    setDeleting(true);
     try {
       await deletePrompt(prompt.id);
     } catch {
+      setDeleting(false);
       dialog.alert('Could not delete', 'Something went wrong. Please try again.');
       return;
     }
     await deletePromptImage(prompt.imageUrl);
-    for (const queryKey of [['prompts', 'feed'], ['creator-prompts'], ['creator', prompt.userId], ['library']]) {
+    for (const queryKey of [
+      ['prompts', 'feed'],
+      ['creator-prompts'],
+      ['creator', prompt.userId],
+      ['library'],
+      ['search'],
+      ['related'],
+    ]) {
       queryClient.invalidateQueries({ queryKey });
     }
     queryClient.removeQueries({ queryKey: ['prompt', prompt.id] });
@@ -267,10 +296,16 @@ function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
   return (
     <Pressable
       onPress={open}
+      disabled={deleting}
       style={[styles.more, { top: insets.top + Spacing.sm }]}
       accessibilityRole="button"
-      accessibilityLabel="More options">
-      <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+      accessibilityLabel={deleting ? 'Deleting' : 'More options'}
+      accessibilityState={{ busy: deleting }}>
+      {deleting ? (
+        <ActivityIndicator color="#fff" />
+      ) : (
+        <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+      )}
     </Pressable>
   );
 }
@@ -313,6 +348,8 @@ function CreatorRow({ userId, creator }: { userId: string; creator: NonNullable<
       {!isOwn && (
         <Pressable
           onPress={toggleFollow}
+          // The pill is 34 tall; this makes the tap area the full 44.
+          hitSlop={{ top: 5, bottom: 5 }}
           style={[
             styles.followButton,
             following
@@ -780,6 +817,12 @@ const styles = StyleSheet.create({
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  statusBarBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   more: {
     position: 'absolute',

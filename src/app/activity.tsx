@@ -131,7 +131,7 @@ function ActivityList({ userId }: { userId: string }) {
       }
       ListEmptyComponent={
         activity.isPending ? (
-          <ActivityIndicator style={styles.loading} />
+          <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />
         ) : activity.error ? (
           <Message
             title="Could not load your activity"

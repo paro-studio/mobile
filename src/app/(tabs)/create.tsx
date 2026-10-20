@@ -34,6 +34,7 @@ import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/serv
  * failed attempts would soon block uploads altogether.
  */
 export default function CreateScreen() {
+  const colors = useTheme();
   const { user, profile, profileError, refetchProfile } = useAuth();
 
   return (
@@ -51,7 +52,7 @@ export default function CreateScreen() {
             action={{ label: 'Try again', onPress: refetchProfile }}
           />
         ) : (
-          <ActivityIndicator style={styles.loading} />
+          <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />
         )
       ) : (
         <Message
@@ -66,6 +67,7 @@ export default function CreateScreen() {
 }
 
 function CreateForm({ userId, verified }: { userId: string; verified: boolean }) {
+  const colors = useTheme();
   const queryClient = useQueryClient();
   // Remounting the form is the simplest way to clear it after a post.
   const [formKey, setFormKey] = useState(0);
@@ -84,6 +86,9 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
   });
 
   const post = useMutation({
+    // Try now even if the phone looks offline, and fail with a message,
+    // rather than wait silently behind a spinner for a connection.
+    networkMode: 'always',
     mutationFn: async ({ image, ...draft }: PromptFormValues) => {
       const imageUrl = await uploadPromptImage(userId, image!);
       try {
@@ -121,7 +126,7 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['uploads-left', userId] }),
   });
 
-  if (terms.data === undefined) return <ActivityIndicator style={styles.loading} />;
+  if (terms.data === undefined) return <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />;
 
   if (!terms.data) {
     return (

@@ -53,10 +53,18 @@ export class ImageTooLargeError extends Error {
   }
 }
 
+/** The database allows 10 profile photos and banners a day, since each is checked. */
+export class PictureLimitError extends Error {
+  constructor() {
+    super("You've changed your profile pictures 10 times today. You can change them again tomorrow.");
+  }
+}
+
 async function upload(bucket: Bucket, path: string, data: ArrayBuffer, upsert: boolean) {
   const { error } = await supabase.storage
     .from(bucket)
     .upload(path, data, { contentType: 'image/jpeg', upsert });
+  if (error?.message?.includes('Daily limit on profile pictures')) throw new PictureLimitError();
   if (error) throw error;
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }

@@ -37,6 +37,9 @@ export default function ReportSheet() {
   const [details, setDetails] = useState('');
 
   const send = useMutation({
+    // Try now even if the phone looks offline, and fail with a message,
+    // rather than wait silently behind a spinner for a connection.
+    networkMode: 'always',
     mutationFn: () =>
       aboutUser
         ? reportUser(user!.id, id, reason as UserReportReason, details)

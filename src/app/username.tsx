@@ -44,6 +44,9 @@ export default function UsernameScreen() {
   const [touched, setTouched] = useState(false);
 
   const save = useMutation({
+    // Try now even if the phone looks offline, and fail with a message,
+    // rather than wait silently behind a spinner for a connection.
+    networkMode: 'always',
     mutationFn: () => completeProfile(user!.id, { username, fullName }),
     onSuccess: (saved) => queryClient.setQueryData(profileQueryKey(user!.id), saved),
   });
@@ -77,7 +80,7 @@ export default function UsernameScreen() {
           )}
 
           <View style={styles.intro}>
-            <Text style={[styles.title, { color: colors.foreground }]}>Complete Your Profile</Text>
+            <Text style={[styles.title, { color: colors.foreground }]}>Complete your profile</Text>
             <Text style={[styles.caption, { color: colors.mutedForeground }]}>
               Choose a unique username to continue
             </Text>
@@ -121,7 +124,7 @@ export default function UsernameScreen() {
 
           <View style={styles.field}>
             <Text style={[styles.label, { color: colors.foreground }]}>
-              Display Name{' '}
+              Display name{' '}
               <Text style={[styles.hint, { color: colors.mutedForeground }]}>(optional)</Text>
             </Text>
             <TextInput
@@ -143,7 +146,7 @@ export default function UsernameScreen() {
           </View>
 
           <Button
-            label="Complete Profile"
+            label="Continue"
             onPress={submit}
             loading={save.isPending}
             disabled={!!problem}

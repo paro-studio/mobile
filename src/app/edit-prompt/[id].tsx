@@ -34,6 +34,9 @@ export default function EditPromptScreen() {
   });
 
   const save = useMutation({
+    // Try now even if the phone looks offline, and fail with a message,
+    // rather than wait silently behind a spinner for a connection.
+    networkMode: 'always',
     mutationFn: async ({ image, ...values }: PromptFormValues) => {
       const oldUrl = draft.data!.imageUrl;
       const imageUrl = image ? await uploadPromptImage(user!.id, image) : oldUrl;
@@ -99,7 +102,7 @@ export default function EditPromptScreen() {
           action={{ label: 'Try again', onPress: () => draft.refetch() }}
         />
       ) : (
-        <ActivityIndicator style={styles.loading} />
+        <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />
       )}
     </Screen>
   );

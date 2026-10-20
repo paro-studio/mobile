@@ -8,8 +8,9 @@
  *
  * 1. `primary` flips meaning between themes. Charcoal on light, gold on dark.
  *    Never assume it is a neutral.
- * 2. `mutedForeground` is about 4.6:1 on the dark background, so it passes AA
- *    for body text but not for small text. Do not use it below 13pt, which
+ * 2. `mutedForeground` is about 4.6:1 on the dark background and 4.8:1 on
+ *    the light one, so it passes AA for body text but not for small text.
+ *    Do not use it below 13pt, which
  *    means FontSize.sm is the smallest size for grey text. FontSize.xs is only
  *    for the tab bar labels, which sit next to an icon.
  */
@@ -27,7 +28,9 @@ export const Colors = {
     secondary: 'hsl(35, 15%, 93%)',
     secondaryForeground: 'hsl(220, 10%, 25%)',
     muted: 'hsl(35, 12%, 92%)',
-    mutedForeground: 'hsl(220, 8%, 50%)',
+    // Darker than web's 50%, which is about 4.0:1 on this background and
+    // under AA for the 13pt hints and meta text. 44% is about 4.8:1.
+    mutedForeground: 'hsl(220, 8%, 44%)',
     accent: 'hsl(38, 35%, 78%)',
     accentForeground: 'hsl(220, 10%, 18%)',
     gold: 'hsl(38, 45%, 72%)',
@@ -35,7 +38,8 @@ export const Colors = {
     // as text on the light background it is about 1.7:1 and barely visible.
     goldInk: 'hsl(38, 60%, 32%)',
     goldLight: 'hsl(38, 40%, 85%)',
-    destructive: 'hsl(0, 45%, 55%)',
+    // Darker than web's, so white on a red button passes AA (about 6:1).
+    destructive: 'hsl(0, 55%, 46%)',
     success: 'hsl(142, 72%, 29%)',
     border: 'hsl(35, 20%, 88%)',
     input: 'hsl(35, 20%, 88%)',

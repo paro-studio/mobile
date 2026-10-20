@@ -42,7 +42,7 @@ export default function SignInSheet() {
         styles.sheet,
         { backgroundColor: colors.background, paddingBottom: insets.bottom + Spacing.lg },
       ]}>
-      <Text style={[styles.title, { color: colors.foreground }]}>Welcome to PARO</Text>
+      <Text style={[styles.title, { color: colors.foreground }]}>Welcome to Paro</Text>
       <Text style={[styles.body, { color: colors.mutedForeground }]}>
         {(reason && REASONS[reason]) || 'Sign in to your account.'}
       </Text>
