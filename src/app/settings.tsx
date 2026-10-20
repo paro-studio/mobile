@@ -31,6 +31,11 @@ import {
 } from '@/lib/notifications';
 import { DISCORD_URL, SITE_URL, SUPPORT_EMAIL } from '@/lib/share';
 
+// The store build number, so a tester can say exactly which build they are on.
+// Read straight from the native side, which is missing in some older builds.
+const BUILD: string | undefined =
+  requireOptionalNativeModule('ExpoApplication')?.nativeBuildVersion ?? undefined;
+
 /**
  * Settings. Community pages that already exist on the
  * website open there rather than being rebuilt here.
@@ -38,10 +43,6 @@ import { DISCORD_URL, SITE_URL, SUPPORT_EMAIL } from '@/lib/share';
  * Delete account is required by Google Play and the App Store. It runs the
  * delete-account Edge Function in the web repo (web #134).
  */
-// The store build number, so a tester can say exactly which build they are on.
-// Read straight from the native side, which is missing in some older builds.
-const BUILD: string | undefined =
-  requireOptionalNativeModule('ExpoApplication')?.nativeBuildVersion ?? undefined;
 
 export default function SettingsScreen() {
   const colors = useTheme();

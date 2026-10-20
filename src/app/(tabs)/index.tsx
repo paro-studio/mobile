@@ -11,6 +11,7 @@ import { Screen } from '@/components/screen';
 import { TagFilter } from '@/components/tag-filter';
 import { STANDARD_TAGS } from '@/constants/tags';
 import { FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
+import { useActivityDot } from '@/hooks/use-activity';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { FEED_PAGE_SIZE, getFeedPage, type FeedSort } from '@/services/prompts';
@@ -130,9 +131,13 @@ export default function FeedScreen() {
   );
 }
 
-/** Logo and wordmark on the left, search on the right, like web's mobile navbar. */
+/**
+ * Logo and wordmark on the left, like web's mobile navbar. On the right,
+ * search and the bell for Activity, with a gold dot when something is new.
+ */
 function Header() {
   const colors = useTheme();
+  const dot = useActivityDot();
 
   return (
     <View style={[styles.header, { borderBottomColor: colors.border }]}>
@@ -150,6 +155,18 @@ function Header() {
         accessibilityRole="button"
         accessibilityLabel="Search">
         <Ionicons name="search-outline" size={20} color={colors.foreground} />
+      </Pressable>
+
+      <Pressable
+        onPress={() => router.push('/activity')}
+        style={({ pressed }) => [
+          styles.iconButton,
+          { backgroundColor: pressed ? colors.secondary : 'transparent' },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={dot ? 'Activity, new' : 'Activity'}>
+        <Ionicons name="notifications-outline" size={20} color={colors.foreground} />
+        {dot && <View style={[styles.dot, { backgroundColor: colors.gold, borderColor: colors.background }]} />}
       </Pressable>
     </View>
   );
@@ -207,6 +224,8 @@ const styles = StyleSheet.create({
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
+    // Pushes search and the bell together to the right.
+    marginRight: 'auto',
   },
   logo: {
     width: 40,
@@ -223,6 +242,15 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dot: {
+    position: 'absolute',
+    top: 11,
+    right: 12,
+    width: 9,
+    height: 9,
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
   },
   listHeader: {
     paddingTop: Spacing.base,

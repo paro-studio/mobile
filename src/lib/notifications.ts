@@ -186,6 +186,16 @@ export async function offerNotifications(after: keyof typeof OFFERS) {
 }
 
 /**
+ * Runs `callback` whenever a notification arrives while the app is open, so a
+ * screen can refresh. Returns the way to stop.
+ */
+export function onNotificationReceived(callback: () => void): () => void {
+  if (!available) return () => {};
+  const subscription = load().addNotificationReceivedListener(callback);
+  return () => subscription.remove();
+}
+
+/**
  * Opens the prompt or profile a tapped notification is about. Mounted once,
  * at the root. Covers both a tap while the app is running and the tap that
  * launched it.

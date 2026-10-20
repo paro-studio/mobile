@@ -160,6 +160,7 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
         <Stack.Screen name="blocked" />
+        <Stack.Screen name="activity" />
         <Stack.Screen name="delete-account" />
         <Stack.Screen
           name="prompt-actions/[id]"
