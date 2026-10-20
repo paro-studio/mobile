@@ -19,7 +19,13 @@ const DSN =
 /** Sign in codes and tokens that could appear in an address. */
 const SECRET_PARAMS = /((?:code|access_token|refresh_token|provider_token|token)=)[^&#\s]+/gi;
 
-const scrub = (text: string) => text.replace(SECRET_PARAMS, '$1[removed]');
+/**
+ * Ids in addresses and screen paths. Storage paths start with the account id
+ * (prompt-images/<user id>/...), and so does /profile/<user id>.
+ */
+const IDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+const scrub = (text: string) => text.replace(SECRET_PARAMS, '$1[removed]').replace(IDS, '[id]');
 
 export function startSentry() {
   Sentry.init({

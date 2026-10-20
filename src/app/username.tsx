@@ -64,7 +64,7 @@ export default function UsernameScreen() {
         : null);
 
   return (
-    <Screen>
+    <Screen bottom>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

@@ -35,7 +35,7 @@ export function PostingTerms({ onAgree }: { onAgree: () => void }) {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Ionicons name="shield-checkmark-outline" size={24} color={colors.gold} />
+      <Ionicons name="shield-checkmark-outline" size={24} color={colors.goldInk} />
       <Text style={[styles.title, { color: colors.foreground }]}>Before you post</Text>
       <Text style={[styles.body, { color: colors.mutedForeground }]}>
         Paro is a public gallery. A few rules keep it good for everyone.
@@ -44,7 +44,7 @@ export function PostingTerms({ onAgree }: { onAgree: () => void }) {
       <View style={styles.rules}>
         {RULES.map((rule) => (
           <View key={rule} style={styles.rule}>
-            <Ionicons name="checkmark" size={16} color={colors.gold} style={styles.tick} />
+            <Ionicons name="checkmark" size={16} color={colors.goldInk} style={styles.tick} />
             <Text style={[styles.ruleText, { color: colors.foreground }]}>{rule}</Text>
           </View>
         ))}

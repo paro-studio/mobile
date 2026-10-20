@@ -155,10 +155,18 @@ export function usePromptSocial(promptId: string) {
 
   const data = query.data;
 
+  // Before the current state has loaded, a tap cannot know which way to go.
+  // Say so and try again, rather than ignore the tap.
+  const notLoaded = () => {
+    void query.refetch();
+    dialog.alert('Not loaded yet', 'Check your connection and try again in a moment.');
+  };
+
   return {
     social: data,
-    toggleLike: () => data && setLiked(!data.liked),
-    toggleSave: () => data && setSaved(!data.saved),
+    // Signed out, the mutation opens the sign in sheet, whatever has loaded.
+    toggleLike: () => (data ? setLiked(!data.liked) : user ? notLoaded() : setLiked(true)),
+    toggleSave: () => (data ? setSaved(!data.saved) : user ? notLoaded() : setSaved(true)),
     rate,
   };
 }

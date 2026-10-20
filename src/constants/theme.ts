@@ -31,6 +31,9 @@ export const Colors = {
     accent: 'hsl(38, 35%, 78%)',
     accentForeground: 'hsl(220, 10%, 18%)',
     gold: 'hsl(38, 45%, 72%)',
+    // Gold as text or an icon on the page. The gold above is a fill colour:
+    // as text on the light background it is about 1.7:1 and barely visible.
+    goldInk: 'hsl(38, 60%, 32%)',
     goldLight: 'hsl(38, 40%, 85%)',
     destructive: 'hsl(0, 45%, 55%)',
     success: 'hsl(142, 72%, 29%)',
@@ -52,6 +55,7 @@ export const Colors = {
     accent: 'hsl(38, 45%, 50%)',
     accentForeground: 'hsl(220, 15%, 6%)',
     gold: 'hsl(38, 55%, 60%)',
+    goldInk: 'hsl(38, 55%, 60%)',
     goldLight: 'hsl(38, 40%, 40%)',
     destructive: 'hsl(0, 50%, 45%)',
     success: 'hsl(142, 65%, 34%)',

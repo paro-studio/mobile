@@ -13,7 +13,7 @@ import { STANDARD_TAGS } from '@/constants/tags';
 import { FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
 import { useActivityDot } from '@/hooks/use-activity';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
+import { useTheme, useThemeName } from '@/hooks/use-theme';
 import { FEED_PAGE_SIZE, getFeedPage, type FeedSort } from '@/services/prompts';
 
 const SORT_LABELS: Record<FeedSort, { tab: string; heading: string }> = {
@@ -85,7 +85,10 @@ export default function FeedScreen() {
         header={
           <View style={styles.listHeader}>
             <TagFilter
-              tags={STANDARD_TAGS}
+              // A tag from a prompt page can be one of the creator's own, which
+              // is not in the standard list: shown first, so the filter that
+              // is on can be seen and turned off.
+              tags={[...tags.filter((tag) => !(STANDARD_TAGS as readonly string[]).includes(tag)), ...STANDARD_TAGS]}
               selected={tags}
               onToggle={toggleTag}
               onClear={() => setTags([])}
@@ -137,12 +140,19 @@ export default function FeedScreen() {
  */
 function Header() {
   const colors = useTheme();
+  const themeName = useThemeName();
   const dot = useActivityDot();
 
   return (
     <View style={[styles.header, { borderBottomColor: colors.border }]}>
       <View style={styles.brand} accessibilityRole="header" accessibilityLabel="Paro">
-        <Image source={require('@/assets/images/logo.webp')} style={styles.logo} contentFit="contain" />
+        <Image
+          source={require('@/assets/images/logo.webp')}
+          style={styles.logo}
+          contentFit="contain"
+          // The logo's own gold is too pale to see on the light background.
+          tintColor={themeName === 'light' ? colors.goldInk : undefined}
+        />
         <Text style={[styles.wordmark, { color: colors.foreground }]} maxFontSizeMultiplier={MaxFontScale.tight}>PARO</Text>
       </View>
 

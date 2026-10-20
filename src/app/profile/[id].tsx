@@ -14,11 +14,14 @@ import { useTheme } from '@/hooks/use-theme';
 /** A creator's public profile. Anyone can open it, signed in or not. */
 export default function ProfileScreen() {
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
 
+  // Outside the tabs, so the last row needs its own room above the phone's
+  // navigation bar.
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingBottom: insets.bottom }}>
       <ProfileView userId={id} />
       <FloatingBack />
       {user?.id !== id && <MoreMenu userId={id} />}

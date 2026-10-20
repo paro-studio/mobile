@@ -8,6 +8,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSh
 
 import { dialog } from '@/components/dialog';
 import { Button } from '@/components/button';
+import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { profileQueryKey, useAuth } from '@/hooks/use-auth';
@@ -28,16 +29,44 @@ const BIO_MAX = 300;
  */
 export default function EditProfileScreen() {
   const { user } = useAuth();
-  const { creator } = useCreator(user?.id ?? '');
+  const { creator, isPending, refetch } = useCreator(user?.id ?? '');
 
-  return (
-    <Screen>
-      {creator && user ? (
+  if (creator && user) {
+    return (
+      <Screen bottom>
         <EditForm userId={user.id} creator={creator} />
-      ) : (
+      </Screen>
+    );
+  }
+
+  // Loading, or it failed: either way there has to be a way back out.
+  return (
+    <Screen bottom>
+      <Header />
+      {isPending ? (
         <ActivityIndicator style={styles.loading} />
+      ) : (
+        <Message
+          title="Could not load your profile"
+          body="Check your connection and try again."
+          action={{ label: 'Try again', onPress: () => void refetch() }}
+        />
       )}
     </Screen>
+  );
+}
+
+function Header() {
+  const colors = useTheme();
+
+  return (
+    <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
+        <Text style={[styles.cancel, { color: colors.mutedForeground }]}>Cancel</Text>
+      </Pressable>
+      <Text style={[styles.title, { color: colors.foreground }]}>Edit profile</Text>
+      <View style={styles.spacer} />
+    </View>
   );
 }
 
@@ -60,9 +89,17 @@ function EditForm({ userId, creator }: { userId: string; creator: Creator }) {
 
   const save = useMutation({
     mutationFn: async () => {
+      // The words first: a taken username or a field the database refuses
+      // fails here, before anything is uploaded. Pictures replace the file
+      // at the same address, so uploading first would change the photo
+      // everyone sees even when the save then failed.
+      const edits = { username, fullName, bio, avatarUrl: creator.avatarUrl, coverUrl: creator.coverUrl };
+      await updateProfile(userId, edits);
+      if (!avatar && !cover) return;
+
       const avatarUrl = avatar ? await uploadAvatar(userId, avatar) : creator.avatarUrl;
       const coverUrl = cover ? await uploadBanner(userId, cover) : creator.coverUrl;
-      await updateProfile(userId, { username, fullName, bio, avatarUrl, coverUrl });
+      await updateProfile(userId, { ...edits, avatarUrl, coverUrl });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['creator', userId] });
@@ -97,13 +134,7 @@ function EditForm({ userId, creator }: { userId: string; creator: Creator }) {
 
   return (
     <>
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-          <Text style={[styles.cancel, { color: colors.mutedForeground }]}>Cancel</Text>
-        </Pressable>
-        <Text style={[styles.title, { color: colors.foreground }]}>Edit profile</Text>
-        <View style={styles.spacer} />
-      </View>
+      <Header />
 
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>

@@ -44,6 +44,7 @@ export default function DeleteAccountScreen() {
       return;
     }
     // The server session is gone; this clears the phone (session, cache, draft).
+    // Its push token went with the account, so the result does not matter.
     await signOut();
     router.dismissTo('/');
     dialog.alert('Account deleted', 'Your account and everything in it has been removed.');
@@ -60,7 +61,7 @@ export default function DeleteAccountScreen() {
     );
 
   return (
-    <Screen>
+    <Screen bottom>
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}

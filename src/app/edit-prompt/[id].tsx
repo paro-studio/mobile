@@ -9,7 +9,7 @@ import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { getPromptDraft, updatePrompt } from '@/services/prompts';
+import { EditLimitError, getPromptDraft, updatePrompt } from '@/services/prompts';
 import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/services/storage';
 
 /**
@@ -54,8 +54,10 @@ export default function EditPromptScreen() {
     onError: (error) => {
       console.warn('Edit failed', JSON.stringify(error), error);
       dialog.alert(
-        'Could not save',
-        error instanceof ImageTooLargeError || __DEV__ ? error.message : 'Something went wrong. Please try again.'
+        error instanceof EditLimitError ? 'Daily limit reached' : 'Could not save',
+        error instanceof ImageTooLargeError || error instanceof EditLimitError || __DEV__
+          ? error.message
+          : 'Something went wrong. Please try again.'
       );
     },
   });
@@ -72,7 +74,7 @@ export default function EditPromptScreen() {
 
   if (draft.data && draft.data.userId !== user?.id) {
     return (
-      <Screen>
+      <Screen bottom>
         {header}
         <Message title="Not your prompt" body="Only the person who posted a prompt can edit it." />
       </Screen>
@@ -80,7 +82,7 @@ export default function EditPromptScreen() {
   }
 
   return (
-    <Screen>
+    <Screen bottom>
       {header}
       {draft.data ? (
         <PromptForm

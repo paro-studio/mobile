@@ -322,19 +322,33 @@ export async function createPrompt(userId: string, draft: PromptDraft): Promise<
   return data.id;
 }
 
+/** Too many edits today. The database allows 20 changes a day per person. */
+export class EditLimitError extends Error {
+  constructor() {
+    super("You've edited your prompts 20 times today. You can edit again tomorrow.");
+  }
+}
+
 export async function updatePrompt(id: string, draft: PromptDraft) {
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from('prompts')
-    .update({
-      title: draft.title,
-      prompt: draft.prompt,
-      ai_tool: draft.aiTool,
-      tags: draft.tags,
-      image_url: draft.imageUrl,
-    })
+    .update(
+      {
+        title: draft.title,
+        prompt: draft.prompt,
+        ai_tool: draft.aiTool,
+        tags: draft.tags,
+        image_url: draft.imageUrl,
+      },
+      { count: 'exact' }
+    )
     .eq('id', id);
 
+  if (error?.code === 'P0001' && error.message?.startsWith('Daily edit limit')) throw new EditLimitError();
   if (error) throw error;
+  // A policy that blocks an update, or a prompt deleted meanwhile, changes
+  // nothing and reports no error. Thrown, so the new image is cleaned up.
+  if (count === 0) throw new Error('This prompt could not be saved.');
 }
 
 /** Deletes the row. The caller removes the image once this has succeeded. */

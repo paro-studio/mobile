@@ -11,7 +11,7 @@ import { Screen } from '@/components/screen';
  */
 export default function NotFound() {
   return (
-    <Screen>
+    <Screen bottom>
       <Message
         icon="compass-outline"
         title="This page does not exist"

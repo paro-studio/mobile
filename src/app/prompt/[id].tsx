@@ -348,8 +348,8 @@ function Stats({ prompt, social }: { prompt: FeedPrompt; social: PromptSocial | 
           <View
             style={styles.stat}
             accessibilityLabel={`Rated ${social.ratingAverage.toFixed(1)} out of 5 by ${social.ratingCount}`}>
-            <Ionicons name="star" size={13} color={colors.gold} />
-            <Text style={[styles.small, styles.number, { color: colors.gold }]} maxFontSizeMultiplier={MaxFontScale.tight}>
+            <Ionicons name="star" size={13} color={colors.goldInk} />
+            <Text style={[styles.small, styles.number, { color: colors.goldInk }]} maxFontSizeMultiplier={MaxFontScale.tight}>
               {social.ratingAverage.toFixed(1)}
             </Text>
             <Text style={[styles.small, { color: colors.mutedForeground }]}>({social.ratingCount})</Text>
@@ -413,7 +413,7 @@ function Rating({
             <Ionicons
               name={mine && value <= mine ? 'star' : 'star-outline'}
               size={28}
-              color={mine && value <= mine ? colors.gold : colors.mutedForeground}
+              color={mine && value <= mine ? colors.goldInk : colors.mutedForeground}
             />
           </Pressable>
         ))}
@@ -494,7 +494,7 @@ function ActionBar({
         />
         <IconButton
           icon={saved ? 'bookmark' : 'bookmark-outline'}
-          color={saved ? colors.gold : colors.foreground}
+          color={saved ? colors.goldInk : colors.foreground}
           label={saved ? 'Remove from saved' : 'Save'}
           onPress={onSave}
         />
@@ -557,7 +557,7 @@ function RatingInvitation({ onRate, onDismiss }: { onRate: () => void; onDismiss
           How accurate was this prompt?
         </Text>
         <Pressable onPress={onRate} hitSlop={8} accessibilityRole="button">
-          <Text style={[styles.invitationLink, { color: colors.gold }]}>Rate this prompt</Text>
+          <Text style={[styles.invitationLink, { color: colors.goldInk }]}>Rate this prompt</Text>
         </Pressable>
       </View>
       <Pressable

@@ -142,7 +142,7 @@ export function Welcome({ closed }: { closed: boolean }) {
             contentFit="contain"
           />
           <Text
-            style={[styles.wordmark, { color: colors.gold }]}
+            style={[styles.wordmark, { color: colors.goldInk }]}
             maxFontSizeMultiplier={MaxFontScale.tight}
           >
             PARO

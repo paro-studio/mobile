@@ -9,10 +9,19 @@ import {
 } from '@expo-google-fonts/playfair-display';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
-import { Stack, ThemeProvider, DarkTheme, DefaultTheme, type ErrorBoundaryProps } from 'expo-router';
+import {
+  router,
+  Stack,
+  ThemeProvider,
+  DarkTheme,
+  DefaultTheme,
+  usePathname,
+  type ErrorBoundaryProps,
+  type Href,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Appearance, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -133,6 +142,11 @@ function RootLayout() {
  * missing only that screen exists, so there is no way around it; once it is
  * saved the guard flips and the router moves on to the tabs by itself.
  *
+ * Picking it would lose the page the person signed in from, since the guard
+ * drops every other screen. So the last prompt or profile open before is
+ * remembered and reopened once the username is saved: someone who tapped
+ * Copy on a shared prompt is back on that prompt.
+ *
  * The splash stays up until the fonts, the saved appearance and the stored
  * session are all in, so a signed in user never sees a signed out screen
  * flash past. The fonts gate the whole tree (see RootLayout); the rest only
@@ -145,6 +159,26 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
   useNotificationTaps();
   // "Remove animations" on the phone: screens appear instead of sliding in.
   const reduceMotion = useReducedMotion();
+
+  const pathname = usePathname();
+  const returnTo = useRef<string | null>(null);
+  const neededUsername = useRef(needsUsername);
+  useEffect(() => {
+    if (needsUsername) return;
+    if (/^\/(prompt|profile)\/[^/]+$/.test(pathname)) returnTo.current = pathname;
+    // Back on a tab: there is nothing to return to.
+    else if (!/^\/(sign-in|auth|username)/.test(pathname)) returnTo.current = null;
+  }, [pathname, needsUsername]);
+  useEffect(() => {
+    const finished = neededUsername.current && !needsUsername;
+    neededUsername.current = needsUsername;
+    if (!finished || !returnTo.current) return;
+    const target = returnTo.current as Href;
+    returnTo.current = null;
+    // After the guard has put the tabs back underneath.
+    const timer = setTimeout(() => router.push(target), 0);
+    return () => clearTimeout(timer);
+  }, [needsUsername]);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();

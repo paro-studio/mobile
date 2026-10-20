@@ -19,7 +19,11 @@ type AuthContextValue = {
   /** Signed in, profile loaded, and no username picked yet. */
   needsUsername: boolean;
   signInWithGoogle: typeof auth.signInWithGoogle;
-  signOut: () => Promise<void>;
+  /**
+   * Signs out on this phone. Resolves to false when the phone could not be
+   * taken off this account's notifications, so the screen can say so.
+   */
+  signOut: () => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -116,13 +120,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     const signedOutId = session?.user.id;
     // First, while there is still a session to prove whose phone this is.
-    await forgetPhone();
+    const phoneForgotten = await forgetPhone();
     await auth.signOut();
     // A half written prompt is private to this account, like its saves.
     if (signedOutId) await clearDraft(signedOutId);
     // Here as well as on SIGNED_OUT: a failed server sign out may never emit it.
     queryClient.clear();
     setSession(null);
+    return phoneForgotten;
   };
 
   return (

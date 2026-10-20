@@ -82,7 +82,8 @@ export default function TabsLayout() {
                 styles.create,
                 { backgroundColor: colors.gold, opacity: focused ? 1 : 0.92 },
               ]}>
-              <Ionicons name="add" size={18} color={colors.primaryForeground} />
+              {/* Dark on the gold in both themes; the light theme's primaryForeground is near white. */}
+              <Ionicons name="add" size={18} color={colors.accentForeground} />
             </View>
           ),
         }}

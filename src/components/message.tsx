@@ -27,7 +27,7 @@ export function Message({
 
   return (
     <View style={styles.message}>
-      <Ionicons name={icon} size={24} color={colors.gold} />
+      <Ionicons name={icon} size={24} color={colors.goldInk} />
       <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
       <Text style={[styles.body, { color: colors.mutedForeground }]}>{body}</Text>
       {action && (

@@ -48,7 +48,7 @@ export default function ActivityScreen() {
   const { user } = useAuth();
 
   return (
-    <Screen>
+    <Screen bottom>
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
@@ -255,7 +255,7 @@ function Stars({ rating }: { rating: number }) {
   return (
     <View style={styles.stars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {[1, 2, 3, 4, 5].map((star) => (
-        <Ionicons key={star} name={star <= rating ? 'star' : 'star-outline'} size={13} color={colors.gold} />
+        <Ionicons key={star} name={star <= rating ? 'star' : 'star-outline'} size={13} color={colors.goldInk} />
       ))}
     </View>
   );
@@ -317,7 +317,7 @@ function NotificationsNudge() {
   return (
     <View style={[styles.nudge, { borderColor: colors.border, backgroundColor: colors.card }]}>
       <View style={styles.nudgeTop}>
-        <Ionicons name="notifications-outline" size={20} color={colors.gold} />
+        <Ionicons name="notifications-outline" size={20} color={colors.goldInk} />
         <Text style={[styles.nudgeText, { color: colors.foreground }]}>
           {blocked
             ? 'Notifications are blocked for Paro on this phone. Allow them to hear about new followers, likes and ratings.'

@@ -189,9 +189,9 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
 
         {prompt.ratingAverage !== null ? (
           <View style={styles.stat} accessibilityLabel={`Rated ${prompt.ratingAverage.toFixed(1)} out of 5`}>
-            <Ionicons name="star" size={14} color={colors.gold} />
+            <Ionicons name="star" size={14} color={colors.goldInk} />
             <Text
-              style={[styles.rating, styles.number, { color: colors.gold }]}
+              style={[styles.rating, styles.number, { color: colors.goldInk }]}
               maxFontSizeMultiplier={MaxFontScale.tight}>
               {prompt.ratingAverage.toFixed(1)}
             </Text>

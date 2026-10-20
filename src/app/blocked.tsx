@@ -30,7 +30,7 @@ export default function BlockedScreen() {
   });
 
   return (
-    <Screen>
+    <Screen bottom>
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}

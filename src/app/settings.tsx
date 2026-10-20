@@ -18,7 +18,7 @@ import {
 
 import { dialog } from '@/components/dialog';
 import { Screen, ScreenTitle } from '@/components/screen';
-import { FontSize, Fonts, Spacing, TouchTarget } from '@/constants/theme';
+import { Colors, FontSize, Fonts, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { setAppearance, useAppearance, type AppearanceChoice } from '@/lib/appearance';
@@ -52,7 +52,7 @@ export default function SettingsScreen() {
   const openSite = (path: string) => WebBrowser.openBrowserAsync(`${SITE_URL}${path}`);
 
   return (
-    <Screen>
+    <Screen bottom>
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
@@ -111,8 +111,14 @@ export default function SettingsScreen() {
                   onPress: async () => {
                     setSigningOut(true);
                     try {
-                      await signOut();
+                      const phoneForgotten = await signOut();
                       router.dismissTo('/');
+                      if (!phoneForgotten) {
+                        dialog.alert(
+                          'Signed out',
+                          'This phone could not be taken off your notifications, probably because the connection dropped. It may keep getting them until someone signs in here again. To stop them now, turn off notifications for Paro in the phone\'s settings.'
+                        );
+                      }
                     } finally {
                       setSigningOut(false);
                     }
@@ -189,8 +195,11 @@ function NotificationsSection() {
 
     setBusy(true);
     try {
-      if (on) await enableNotifications();
-      else await disableNotifications();
+      if (on) {
+        await enableNotifications();
+      } else if (!(await disableNotifications())) {
+        dialog.alert('Notifications are still on', 'Check your connection and try again.');
+      }
       setState(await notificationsState());
     } finally {
       setBusy(false);
@@ -212,7 +221,9 @@ function NotificationsSection() {
           onValueChange={toggle}
           disabled={busy}
           trackColor={{ false: colors.input, true: colors.gold }}
-          thumbColor={colors.background}
+          // Light in both themes: the dark background colour made the knob
+          // vanish against the dark page.
+          thumbColor={Colors.light.background}
           accessibilityLabel="Notifications"
         />
       </View>

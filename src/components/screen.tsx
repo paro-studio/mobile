@@ -5,12 +5,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export function Screen({ children }: { children: ReactNode }) {
+/**
+ * A screen's background and safe area. `bottom` keeps the content clear of
+ * the phone's own navigation bar, for screens outside the tabs: the tab bar
+ * does that for the screens inside it.
+ */
+export function Screen({ children, bottom = false }: { children: ReactNode; bottom?: boolean }) {
   const colors = useTheme();
 
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
+      edges={bottom ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']}
       style={[styles.screen, { backgroundColor: colors.background }]}>
       {children}
     </SafeAreaView>

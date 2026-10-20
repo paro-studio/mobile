@@ -102,9 +102,9 @@ export async function notificationsState(): Promise<NotificationsState> {
  * per phone.
  */
 export async function registerPhone() {
-  if ((await notificationsState()) !== 'on') return;
-
   try {
+    if ((await notificationsState()) !== 'on') return;
+
     const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
     const { data: token } = await load().getExpoPushTokenAsync({ projectId });
     const { error } = await supabase.rpc('register_push_token', {
@@ -120,18 +120,40 @@ export async function registerPhone() {
   }
 }
 
+/** How long taking the phone back may take before it counts as failed. */
+const FORGET_TIMEOUT_MS = 5000;
+
 /**
  * Takes this phone back from the server. Must run while still signed in: the
  * server only removes a token for its own account.
+ *
+ * False when the server could not be told, for instance offline. The phone
+ * then still gets this account's notifications until someone signs in on it
+ * again, so the caller says so. The token is kept, so a later attempt can
+ * still remove it.
  */
-export async function forgetPhone() {
+export async function forgetPhone(): Promise<boolean> {
   try {
     const token = await AsyncStorage.getItem(TOKEN_KEY);
-    if (!token) return;
-    await supabase.rpc('unregister_push_token', { push_token: token });
+    if (!token) return true;
+
+    // A stalled connection would otherwise hold the Sign out button forever.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FORGET_TIMEOUT_MS);
+    try {
+      const { error } = await supabase
+        .rpc('unregister_push_token', { push_token: token })
+        .abortSignal(controller.signal);
+      if (error) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+
     await AsyncStorage.removeItem(TOKEN_KEY);
+    return true;
   } catch (error) {
     console.warn('Could not remove this phone from notifications', error);
+    return false;
   }
 }
 
@@ -153,10 +175,15 @@ export async function enableNotifications(): Promise<boolean> {
   return true;
 }
 
-/** Turns notifications off for this phone, without touching the phone's own setting. */
-export async function disableNotifications() {
+/**
+ * Turns notifications off for this phone, without touching the phone's own
+ * setting. False when the server could not be told, in which case they are
+ * left on, so the switch does not claim something that is not true.
+ */
+export async function disableNotifications(): Promise<boolean> {
+  if (!(await forgetPhone())) return false;
   await AsyncStorage.setItem(OFF_KEY, '1').catch(() => {});
-  await forgetPhone();
+  return true;
 }
 
 /** For the Settings switch when the phone itself has refused. */
