@@ -1,6 +1,6 @@
 /**
- * Push notifications: a follow, a like on your prompt, a new prompt from
- * someone you follow.
+ * Push notifications: a follow, a like or a rating on your prompt, a new
+ * prompt from someone you follow.
  *
  * The server decides what to send and to whom. This side has three jobs:
  *
@@ -80,7 +80,7 @@ export function startNotifications() {
   if (Platform.OS === 'android') {
     Notifications.setNotificationChannelAsync(CHANNEL, {
       name: 'Activity',
-      description: 'New followers, likes on your prompts, and new prompts from people you follow',
+      description: 'New followers, likes and ratings on your prompts, and new prompts from people you follow',
       importance: Notifications.AndroidImportance.DEFAULT,
     }).catch(() => {});
   }
@@ -165,7 +165,7 @@ export function openPhoneNotificationSettings() {
 }
 
 const OFFERS = {
-  posted: 'Get a notification when someone likes your prompt or follows you.',
+  posted: 'Get a notification when someone likes or rates your prompt, or follows you.',
   followed: 'Get a notification when the people you follow post something new.',
 } as const;
 

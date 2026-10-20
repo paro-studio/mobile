@@ -320,8 +320,8 @@ function NotificationsNudge() {
         <Ionicons name="notifications-outline" size={20} color={colors.gold} />
         <Text style={[styles.nudgeText, { color: colors.foreground }]}>
           {blocked
-            ? 'Notifications are blocked for Paro on this phone. Allow them to hear about new followers and likes.'
-            : 'Get a notification when someone follows you or likes your prompt.'}
+            ? 'Notifications are blocked for Paro on this phone. Allow them to hear about new followers, likes and ratings.'
+            : 'Get a notification when someone follows you, or likes or rates your prompt.'}
         </Text>
       </View>
       <View style={styles.nudgeActions}>

@@ -204,7 +204,7 @@ function NotificationsSection() {
         <View style={styles.rowText}>
           <Text style={[styles.rowLabel, { color: colors.foreground }]}>Notifications</Text>
           <Text style={[styles.rowHint, { color: colors.mutedForeground }]}>
-            New followers, likes on your prompts, and new prompts from people you follow
+            New followers, likes and ratings on your prompts, and new prompts from people you follow
           </Text>
         </View>
         <Switch
