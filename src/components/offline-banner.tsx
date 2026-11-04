@@ -27,7 +27,7 @@ export function OfflineBanner() {
         accessibilityLiveRegion="polite">
         <Ionicons name="cloud-offline-outline" size={14} color={colors.background} />
         <Text style={[styles.text, { color: colors.background }]} maxFontSizeMultiplier={MaxFontScale.tight}>
-          You're offline. Showing what's saved.
+          You’re offline. Showing what’s saved.
         </Text>
       </View>
     </View>

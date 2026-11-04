@@ -37,6 +37,7 @@ type Notifications = typeof import('expo-notifications');
 
 const available = requireOptionalNativeModule('ExpoPushTokenManager') != null;
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- only once the native side is known to exist
 const load = () => require('expo-notifications') as Notifications;
 
 /** The one Android channel. Its name shows in the phone's settings for Paro. */

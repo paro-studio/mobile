@@ -19,6 +19,11 @@ Android comes first. iOS follows once there is an Apple Developer account.
   liked. Saved prompts stay readable offline
 - Posting, editing and deleting your own prompts, with drafts kept on the
   phone
+- Activity, behind the bell on the feed: new followers, and likes and ratings
+  on your prompts. Push notifications for the same, plus new prompts from
+  people you follow, if you turn them on
+- Report and block for prompts and accounts. New prompts, profile photos and
+  banners are also checked automatically on the server
 - Profiles, settings, light and dark themes, and account deletion
 - `www.parostudios.in/prompt/...` and `/profile/...` links open in the app
 
@@ -62,7 +67,45 @@ Android SDK is needed; the app is built in the cloud.
 
    Saved changes show up on the phone straight away.
 
-Check types with `npx tsc --noEmit`.
+## Checks
+
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint, with Expo's rules
+npm test            # Jest, for the pure logic in src/lib
+```
+
+GitHub runs all three on every push and pull request
+(`.github/workflows/ci.yml`), so a broken change shows up there before an EAS
+build is spent on it.
+
+## Working on it
+
+- Small fixes can go straight to `main`. Anything bigger goes on its own
+  branch and a pull request, so `main` can always be released
+- Update Expo packages together with `npx expo install --check`, not one by
+  one: Expo's packages have to match each other
+
+## Releasing
+
+1. Raise `version` in `app.json` for anything users will notice (`1.1.0`,
+   `1.2.0`, ...). The build number goes up by itself on every EAS build
+2. Add the release to `CHANGELOG.md`. The same words go in the Play Store
+   release notes
+3. Build and upload:
+
+   ```bash
+   npx eas-cli build --profile production --platform android
+   ```
+
+   Put the `.aab` on Internal testing first, check it on a phone, then
+   promote it to the closed test or to Production
+4. Tag the commit that was built, so it is always clear what code is live:
+
+   ```bash
+   git tag -a v1.1.0-build12 <commit> -m "1.1.0 (build 12)"
+   git push origin --tags
+   ```
 
 ## How it's organised
 
@@ -72,7 +115,8 @@ src/
   components/   shared pieces: cards, the grid, buttons, forms
   hooks/        sign in, likes and saves, copying a prompt
   services/     every call to Supabase, in one place
-  lib/          the Supabase client, sharing, offline cache, drafts
+  lib/          the Supabase client, sharing, offline cache, drafts, and
+                pure logic with tests in lib/__tests__
   constants/    colors, fonts, spacing, tags and AI tools
   types/        database types generated from Supabase
 ```

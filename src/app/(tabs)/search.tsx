@@ -13,7 +13,8 @@ import { STANDARD_TAGS } from '@/constants/tags';
 import { FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { addRecentSearch, getRecentSearches, removeRecentSearch } from '@/lib/recent-searches';
-import { cleanSearch, FEED_PAGE_SIZE, searchPrompts } from '@/services/prompts';
+import { cleanSearch } from '@/lib/search-text';
+import { FEED_PAGE_SIZE, searchPrompts } from '@/services/prompts';
 import { searchCreators, type CreatorResult } from '@/services/profiles';
 
 /** Wait this long after the last keystroke before searching. */

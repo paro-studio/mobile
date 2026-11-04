@@ -259,7 +259,8 @@ function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
       queryClient.invalidateQueries({ queryKey });
     }
     queryClient.removeQueries({ queryKey: ['prompt', prompt.id] });
-    router.canGoBack() ? router.back() : router.navigate('/');
+    if (router.canGoBack()) router.back();
+    else router.navigate('/');
   };
 
   const confirmDelete = () =>

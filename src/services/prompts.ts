@@ -416,14 +416,6 @@ export async function reportPrompt(
 }
 
 /**
- * Words safe to put in a PostgREST filter. Commas, brackets and quotes would
- * break out of the or() expression, and % and * are wildcards there.
- */
-export function cleanSearch(query: string) {
-  return query.replace(/[,()%*{}"\\.:]/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-/**
  * Search, server side, so it reaches every prompt and not only the newest 100
  * like web used to (web #82). Uses the full-text index over titles and tags
  * (web #102), the same way web's searchPrompts does: every word must match the
