@@ -46,9 +46,9 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
   // A quick pop when liking. Reanimated skips it when the phone's "Remove
   // animations" setting is on.
   const heartScale = useSharedValue(1);
-  const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: heartScale.value }] }));
+  const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: heartScale.get() }] }));
   const popHeart = () => {
-    heartScale.value = withSequence(withTiming(1.3, { duration: 110 }), withSpring(1));
+    heartScale.set(withSequence(withTiming(1.3, { duration: 110 }), withSpring(1)));
   };
   const openActions = () =>
     router.push({ pathname: '/prompt-actions/[id]', params: { id: prompt.id } });

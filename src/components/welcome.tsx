@@ -75,10 +75,9 @@ export function Welcome({ closed }: { closed: boolean }) {
   // Signing in, here or from an earlier install, is the end of the welcome.
   // Closed in memory as well as on the phone, or signing out later in the
   // same session would bring it back over the feed.
+  if (user && open) setOpen(false);
   useEffect(() => {
-    if (!user) return;
-    setOpen(false);
-    void closeWelcome();
+    if (user) void closeWelcome();
   }, [user]);
 
   if (!open || user || sessionLoading || pathname !== "/") return null;

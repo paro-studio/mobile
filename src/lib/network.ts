@@ -55,6 +55,8 @@ async function reachable(): Promise<boolean> {
 /** Call once at startup, before the first query runs. */
 export function watchNetwork() {
   if (!available) return;
+  // Loaded only once the native side is known to exist (see above).
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const Network = require('expo-network') as typeof import('expo-network');
 
   onlineManager.setEventListener((setOnline) => {

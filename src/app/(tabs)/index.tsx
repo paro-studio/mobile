@@ -53,6 +53,9 @@ export default function FeedScreen() {
   const { tag: tagParam } = useLocalSearchParams<{ tag?: string }>();
   useEffect(() => {
     if (!tagParam) return;
+    // Applying a value from the address is what this effect is for, and the
+    // param has to be cleared here too, which cannot happen during render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTags([tagParam]);
     router.setParams({ tag: undefined });
   }, [tagParam]);

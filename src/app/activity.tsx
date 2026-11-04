@@ -29,6 +29,7 @@ import {
   openPhoneNotificationSettings,
   type NotificationsState,
 } from '@/lib/notifications';
+import { ago, groupByAge } from '@/lib/activity-time';
 import { getActivity, type Actor, type ActivityItem } from '@/services/activity';
 
 const AVATAR = 40;
@@ -81,10 +82,10 @@ function ActivityList({ userId }: { userId: string }) {
 
   // What counted as seen when the screen opened. Kept for the whole visit,
   // so the new rows stay tinted while they are being read.
+  // Set during render, once, as soon as the stored value is known: React
+  // allows this, and it saves a second render that an effect would cost.
   const [seenBefore, setSeenBefore] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (seenBefore === undefined && !seen.isPending) setSeenBefore(seen.data ?? null);
-  }, [seen.isPending, seen.data, seenBefore]);
+  if (seenBefore === undefined && !seen.isPending) setSeenBefore(seen.data ?? null);
 
   const activity = useQuery({
     queryKey: ['activity', userId],
@@ -101,7 +102,9 @@ function ActivityList({ userId }: { userId: string }) {
   }, [newestAt]);
 
   const sections = useMemo(() => groupByAge(activity.data ?? []), [activity.data]);
-  const now = Date.now();
+  // "5m ago" is measured from when the list was loaded, which is when the
+  // rows were true, rather than reading the clock on every render.
+  const now = activity.dataUpdatedAt;
 
   return (
     <SectionList
@@ -148,31 +151,6 @@ function ActivityList({ userId }: { userId: string }) {
       }
     />
   );
-}
-
-function groupByAge(items: ActivityItem[]) {
-  const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const groups = [
-    { title: 'Today', data: [] as ActivityItem[] },
-    { title: 'This week', data: [] as ActivityItem[] },
-    { title: 'Earlier', data: [] as ActivityItem[] },
-  ];
-  for (const item of items) {
-    const at = Date.parse(item.at);
-    groups[at >= startOfToday ? 0 : at >= startOfToday - 6 * DAY ? 1 : 2].data.push(item);
-  }
-  return groups.filter((group) => group.data.length > 0);
-}
-
-/** "now", "5m", "3h", "2d", "4w", "1y": the short form Instagram and X use. */
-function ago(at: string, now: number) {
-  const seconds = Math.max(0, (now - Date.parse(at)) / 1000);
-  if (seconds < 60) return 'now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  if (seconds < DAY / 1000) return `${Math.floor(seconds / 3600)}h`;
-  if (seconds < (7 * DAY) / 1000) return `${Math.floor(seconds / (DAY / 1000))}d`;
-  if (seconds < (365 * DAY) / 1000) return `${Math.floor(seconds / ((7 * DAY) / 1000))}w`;
-  return `${Math.floor(seconds / ((365 * DAY) / 1000))}y`;
 }
 
 const handle = (actor: Actor) => (actor.username ? `@${actor.username}` : actor.displayName);
