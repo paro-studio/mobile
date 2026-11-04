@@ -3,6 +3,7 @@
  */
 
 import { supabase } from '@/lib/supabase';
+import { INVALID_ID } from '@/services/prompts';
 
 export type Creator = {
   id: string;
@@ -40,6 +41,8 @@ export async function getCreator(userId: string, viewerId: string | undefined): 
   ]);
 
   for (const result of [profile, prompts, followed]) {
+    // A link whose id is not a uuid: no such profile, nothing to retry.
+    if (result?.error?.code === INVALID_ID) return null;
     if (result?.error) throw result.error;
   }
   if (!profile.data) return null;

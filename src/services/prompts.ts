@@ -11,6 +11,7 @@
  * even when signed in. It is fetched on its own when Copy is tapped.
  */
 
+import { rankRelatedPrompts } from '@/lib/related-prompts';
 import { PROMPT_COLUMNS, supabase } from '@/lib/supabase';
 import { hiddenCreators } from '@/services/blocks';
 
@@ -209,6 +210,9 @@ export async function getLibraryPage(kind: LibraryKind, userId: string, page: nu
   );
 }
 
+/** Postgres' answer to an id that is not a valid uuid, as in a mistyped link. */
+export const INVALID_ID = '22P02';
+
 /**
  * One prompt, for the prompt page. Null when it does not exist or was deleted,
  * so the page can say so instead of showing a generic error.
@@ -220,6 +224,9 @@ export async function getPrompt(id: string): Promise<FeedPrompt | null> {
     .eq('id', id)
     .maybeSingle();
 
+  // A link whose id is not a uuid at all can never match a prompt, so it is
+  // "not found" straight away rather than an error worth retrying, as on web.
+  if (error?.code === INVALID_ID) return null;
   if (error) throw error;
   return data ? toFeedPrompt(data as unknown as PromptRow) : null;
 }
@@ -459,36 +466,47 @@ export async function searchPrompts(
   return withViewerLikes((data as unknown as PromptRow[]).map(toFeedPrompt));
 }
 
+/** How many suggestions to show, and how many recent prompts to choose from, as on web. */
+const RELATED_COUNT = 6;
+const RELATED_CANDIDATES = 200;
+
 /**
- * "More like this" under a prompt, in one request (web's version made three
- * per recommendation). Candidates share at least one tag, found with the GIN
- * index on tags, then are ranked by how many tags they share. Ranking only by
- * "any tag" is not enough: nearly every prompt is tagged photoshoot, so that
- * alone returns the most liked prompts overall.
+ * "More like this" under a prompt, ranked like web's (web #162): each shared
+ * tag counts by how rare it is, so the suggestions are the closest matches,
+ * not the most popular prompts that happen to share "photoshoot".
+ *
+ * Two light requests: ids and tags of the newest prompts to rank, then the
+ * full cards for only the winners.
  */
 export async function getRelatedPrompts(prompt: Pick<FeedPrompt, 'id' | 'tags'>): Promise<FeedPrompt[]> {
   if (prompt.tags.length === 0) return [];
 
-  let request = supabase.from('prompts').select(FEED_COLUMNS).overlaps('tags', prompt.tags).neq('id', prompt.id);
-
+  let candidates = supabase.from('prompts').select('id, tags, created_at');
   const blocked = hiddenCreators();
-  if (blocked) request = request.not('user_id', 'in', blocked);
+  if (blocked) candidates = candidates.not('user_id', 'in', blocked);
 
-  const { data, error } = await request
-    .order('like_count', { ascending: false })
+  const { data: pool, error: poolError } = await candidates
     .order('created_at', { ascending: false })
-    .limit(30);
+    .limit(RELATED_CANDIDATES);
+  if (poolError) throw poolError;
 
+  const winners = rankRelatedPrompts(
+    prompt,
+    pool.map((row) => ({ id: row.id, tags: row.tags ?? [], createdAt: row.created_at })),
+    RELATED_COUNT
+  );
+  if (winners.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from('prompts')
+    .select(FEED_COLUMNS)
+    .in(
+      'id',
+      winners.map((winner) => winner.id)
+    );
   if (error) throw error;
 
-  const mine = new Set(prompt.tags);
-  const shared = (other: FeedPrompt) => other.tags.filter((tag) => mine.has(tag)).length;
-
-  return withViewerLikes(
-    (data as unknown as PromptRow[])
-      .map(toFeedPrompt)
-      // Stable sort: equal overlap keeps the most liked order from the database.
-      .sort((a, b) => shared(b) - shared(a))
-      .slice(0, 6)
-  );
+  // Back into ranked order; the second request returns them in any order.
+  const byId = new Map((data as unknown as PromptRow[]).map((row) => [row.id, toFeedPrompt(row)]));
+  return withViewerLikes(winners.flatMap((winner) => byId.get(winner.id) ?? []));
 }
