@@ -1,0 +1,31 @@
+{
+  "NANO BANANA (Gemini)": {
+    "name": "Gemini",
+    "android": "com.google.android.apps.bard",
+    "web": "https://gemini.google.com/app"
+  },
+  "DALL-E 3 (ChatGPT)": {
+    "name": "ChatGPT",
+    "android": "com.openai.chatgpt",
+    "web": "https://chatgpt.com/"
+  },
+  "Meta AI": {
+    "name": "Meta AI",
+    "android": "com.facebook.stella",
+    "web": "https://www.meta.ai/"
+  },
+  "Leonardo AI": {
+    "name": "Leonardo",
+    "android": "ai.leonardo.leonardo",
+    "web": "https://app.leonardo.ai/"
+  },
+  "Firefly": {
+    "name": "Firefly",
+    "android": "com.adobe.firefly",
+    "web": "https://firefly.adobe.com/"
+  },
+  "Midjourney": {
+    "name": "Midjourney",
+    "web": "https://www.midjourney.com/imagine"
+  }
+}
