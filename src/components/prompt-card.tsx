@@ -76,7 +76,7 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
         prompt.aiTool,
         `${prompt.copyCount} ${prompt.copyCount === 1 ? 'copy' : 'copies'}`,
         `${prompt.likeCount} ${prompt.likeCount === 1 ? 'like' : 'likes'}`,
-        prompt.ratingAverage !== null ? `rated ${prompt.ratingAverage.toFixed(1)} out of 5` : 'not rated',
+        prompt.ratingAverage !== null && `rated ${prompt.ratingAverage.toFixed(1)} out of 5`,
       ]
         .filter(Boolean)
         .join(', ')}>
@@ -148,13 +148,14 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
         <ToolBadge tool={prompt.aiTool} color={colors.mutedForeground} />
       </View>
 
-      {/* Copies, likes and accuracy: the three numbers that say whether a prompt
-          works. Views are on the prompt page, there is no room for four here. */}
-      {/* Statistics on the left and right, the one action in between. The heart
+      {/* Copies, likes and the rating: the numbers that say whether a prompt
+          works. Views are on the prompt page, there is no room here. The heart
           is styled as a control (larger, in the text color, red when liked) so
           it does not read as just another number. Copying has its own button
           on the image, so the copy count stays a quiet statistic. The rating
-          sits apart on the right: it says whether the prompt works. */}
+          sits apart on the right, and only once someone has rated: most
+          prompts have no rating yet, and a column of "Not rated" made the
+          feed look empty. */}
       <View style={styles.stats}>
         <View style={styles.statsLeft}>
           <Stat icon="copy-outline" value={prompt.copyCount} color={colors.mutedForeground} />
@@ -187,7 +188,7 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
           </Pressable>
         </View>
 
-        {prompt.ratingAverage !== null ? (
+        {prompt.ratingAverage !== null && (
           <View style={styles.stat} accessibilityLabel={`Rated ${prompt.ratingAverage.toFixed(1)} out of 5`}>
             <Ionicons name="star" size={14} color={colors.goldInk} />
             <Text
@@ -196,11 +197,6 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
               {prompt.ratingAverage.toFixed(1)}
             </Text>
           </View>
-        ) : (
-          // Said out loud rather than hidden, as on web: an invitation to rate.
-          <Text style={[styles.meta, { color: colors.mutedForeground }]} maxFontSizeMultiplier={MaxFontScale.tight}>
-            Not rated
-          </Text>
         )}
       </View>
     </Pressable>
