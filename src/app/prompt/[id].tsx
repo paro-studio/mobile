@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dialog } from '@/components/dialog';
@@ -36,6 +36,9 @@ import type { PromptSocial } from '@/services/social';
 /** Tall images would push everything else off screen, wide ones look like a strip. */
 const MIN_RATIO = 0.66;
 const MAX_RATIO = 1.5;
+
+/** The slim bar that replaces the floating buttons once the image is gone: the buttons plus a margin above and below. */
+const HEADER_HEIGHT = TouchTarget + 2 * Spacing.sm;
 
 /**
  * The prompt page. Public to
@@ -78,9 +81,9 @@ export default function PromptScreen() {
   // Offsets inside the scroll content, so Rate can scroll to the stars.
   const bodyY = useRef(0);
   const ratingY = useRef(0);
-  // The image runs up under the status bar. Once it has scrolled away, the
-  // words would slide under the clock instead, so a strip of page colour is
-  // put behind the status bar from that point on.
+  // The image runs up under the status bar, with round buttons floating on
+  // it. Once it has scrolled away, the words would slide under the clock and
+  // the buttons, so a solid bar with the title takes over from that point.
   const imageHeight = useRef(0);
   const [pastImage, setPastImage] = useState(false);
 
@@ -157,7 +160,7 @@ export default function PromptScreen() {
         contentContainerStyle={{ paddingBottom: Spacing.xl }}
         scrollEventThrottle={32}
         onScroll={(event) => {
-          const past = event.nativeEvent.contentOffset.y > imageHeight.current - insets.top;
+          const past = event.nativeEvent.contentOffset.y > imageHeight.current - insets.top - HEADER_HEIGHT;
           if (past !== pastImage) setPastImage(past);
         }}>
         <Pressable
@@ -226,14 +229,9 @@ export default function PromptScreen() {
         <MoreLikeThis prompt={prompt} />
       </ScrollView>
 
-      {pastImage && (
-        <View
-          pointerEvents="none"
-          style={[styles.statusBarBackdrop, { height: insets.top, backgroundColor: colors.background }]}
-        />
-      )}
-      <FloatingBack />
-      <MoreMenu prompt={prompt} isOwn={isOwn} />
+      {pastImage && <SolidHeader title={prompt.title} />}
+      <FloatingBack solid={pastImage} />
+      <MoreMenu prompt={prompt} isOwn={isOwn} solid={pastImage} />
 
       <ActionBar
         prompt={prompt}
@@ -268,8 +266,10 @@ export default function PromptScreen() {
  * Delete removes the row first and the image only once that has worked, so a
  * blocked delete never leaves a prompt without its picture.
  */
-function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
+function MoreMenu({ prompt, isOwn, solid }: { prompt: FeedPrompt; isOwn: boolean; solid: boolean }) {
+  const colors = useTheme();
   const insets = useSafeAreaInsets();
+  const iconColor = solid ? colors.foreground : '#fff';
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [deleting, setDeleting] = useState(false);
@@ -334,16 +334,50 @@ function MoreMenu({ prompt, isOwn }: { prompt: FeedPrompt; isOwn: boolean }) {
     <Pressable
       onPress={open}
       disabled={deleting}
-      style={[styles.more, { top: insets.top + Spacing.sm }]}
+      style={[styles.more, { top: insets.top + Spacing.sm }, solid && styles.moreSolid]}
       accessibilityRole="button"
       accessibilityLabel={deleting ? 'Deleting' : 'More options'}
       accessibilityState={{ busy: deleting }}>
       {deleting ? (
-        <ActivityIndicator color="#fff" />
+        <ActivityIndicator color={iconColor} />
       ) : (
-        <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+        <Ionicons name="ellipsis-horizontal" size={22} color={iconColor} />
       )}
     </Pressable>
+  );
+}
+
+/**
+ * The bar behind the back and ⋯ buttons once the image has scrolled away:
+ * page colour from the top of the screen, a hairline below, and the title
+ * between the buttons, so the page still says what it is.
+ */
+function SolidHeader({ title }: { title: string }) {
+  const colors = useTheme();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <Animated.View
+      entering={reduceMotion ? undefined : FadeIn.duration(Duration.fast)}
+      exiting={reduceMotion ? undefined : FadeOut.duration(Duration.fast)}
+      style={[
+        styles.header,
+        {
+          height: insets.top + HEADER_HEIGHT,
+          paddingTop: insets.top,
+          backgroundColor: colors.background,
+          borderBottomColor: colors.border,
+        },
+      ]}>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={MaxFontScale.tight}
+        style={[styles.headerTitle, { color: colors.foreground }]}
+        accessibilityRole="header">
+        {title}
+      </Text>
+    </Animated.View>
   );
 }
 
@@ -417,20 +451,18 @@ function Stats({ prompt, social }: { prompt: FeedPrompt; social: PromptSocial | 
       <Stat icon="eye-outline" value={prompt.viewCount} label="views" />
       <Stat icon="copy-outline" value={prompt.copyCount} label="copies" />
       {social && <Stat icon="heart-outline" value={social.likeCount} label="likes" />}
-      {social &&
-        (social.ratingAverage !== null ? (
-          <View
-            style={styles.stat}
-            accessibilityLabel={`Rated ${social.ratingAverage.toFixed(1)} out of 5 by ${social.ratingCount}`}>
-            <Ionicons name="star" size={13} color={colors.goldInk} />
-            <Text style={[styles.small, styles.number, { color: colors.goldInk }]} maxFontSizeMultiplier={MaxFontScale.tight}>
-              {social.ratingAverage.toFixed(1)}
-            </Text>
-            <Text style={[styles.small, { color: colors.mutedForeground }]}>({social.ratingCount})</Text>
-          </View>
-        ) : (
-          <Text style={[styles.small, { color: colors.mutedForeground }]}>Not rated</Text>
-        ))}
+      {/* No rating yet says nothing: the stars to give the first one are just below. */}
+      {social && social.ratingAverage !== null && (
+        <View
+          style={styles.stat}
+          accessibilityLabel={`Rated ${social.ratingAverage.toFixed(1)} out of 5 by ${social.ratingCount}`}>
+          <Ionicons name="star" size={13} color={colors.goldInk} />
+          <Text style={[styles.small, styles.number, { color: colors.goldInk }]} maxFontSizeMultiplier={MaxFontScale.tight}>
+            {social.ratingAverage.toFixed(1)}
+          </Text>
+          <Text style={[styles.small, { color: colors.mutedForeground }]}>({social.ratingCount})</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -450,7 +482,7 @@ function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; va
 
 /**
  * "Does this prompt work?", web's Prompt Accuracy Rating. Nothing on web ever
- * asks for a rating, which is why most prompts read "Not rated", so after a
+ * asks for a rating, which is why most prompts have no rating yet, so after a
  * copy the line underneath asks directly.
  */
 function Rating({
@@ -888,11 +920,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusBarBackdrop: {
+  header: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
+    justifyContent: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headerTitle: {
+    fontFamily: Fonts.sansSemibold,
+    fontSize: FontSize.base,
+    textAlign: 'center',
+    // Clear of the buttons on both sides.
+    paddingHorizontal: Spacing.base + TouchTarget + Spacing.sm,
   },
   more: {
     position: 'absolute',
@@ -903,6 +944,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  moreSolid: {
+    backgroundColor: 'transparent',
   },
   line: {
     height: 12,

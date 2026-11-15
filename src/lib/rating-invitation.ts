@@ -3,7 +3,7 @@
  * once per account per prompt, like web's useCopyRatingInvitation (web #130).
  *
  * Nothing in the product used to ask for a rating, which is why most prompts
- * read "Not rated". The moment after a copy is when someone has an opinion.
+ * have no rating yet. The moment after a copy is when someone has an opinion.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
