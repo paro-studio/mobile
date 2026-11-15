@@ -101,7 +101,8 @@
           "organization": "paro-mobile",
           "project": "paro-mobile"
         }
-      ]
+      ],
+      "./plugins/with-ai-tool-queries.js"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useCopyPrompt } from '@/hooks/use-copy-prompt';
 import { useCreator, usePromptSocial } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
+import { openToolApp, toolApp, type ToolApp } from '@/lib/ai-tool-app';
 import { sharePrompt } from '@/lib/share';
 import { findCard } from '@/lib/card-cache';
 import { DEFAULT_RATIO, knownRatio } from '@/lib/image-ratios';
@@ -83,12 +84,45 @@ export default function PromptScreen() {
   const imageHeight = useRef(0);
   const [pastImage, setPastImage] = useState(false);
 
-  // After a copy, once per account and prompt, and only if not rated yet.
-  const afterCopy = async () => {
-    setJustCopied(true);
+  // Once per account and prompt, and only if not rated yet.
+  const inviteRating = async () => {
     if (!user || !social || social.myRating !== null || user.id === prompt?.userId) return;
     if (await claimRatingInvitation(user.id, id)) setInviteToRate(true);
   };
+
+  // After a copy, the prompt's own AI app is offered: "Open in Gemini". The
+  // rating question then waits until they come back from it, when they know
+  // whether it worked. A prompt with no app to open asks straight away.
+  const tool = prompt ? toolApp(prompt.aiTool) : null;
+  const [offerTool, setOfferTool] = useState(false);
+  const wentToTool = useRef(false);
+
+  const afterCopy = () => {
+    setJustCopied(true);
+    if (tool) setOfferTool(true);
+    else void inviteRating();
+  };
+
+  const openTool = () => {
+    if (!tool) return;
+    wentToTool.current = true;
+    openToolApp(tool).catch((error) => console.warn('Could not open the AI tool', error));
+  };
+
+  // The latest inviteRating, for the listener below, which is set up once.
+  const askOnReturn = useRef(inviteRating);
+  useEffect(() => {
+    askOnReturn.current = inviteRating;
+  });
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' || !wentToTool.current) return;
+      wentToTool.current = false;
+      setOfferTool(false);
+      void askOnReturn.current();
+    });
+    return () => subscription.remove();
+  }, []);
 
   if (prompt === null) {
     return (
@@ -218,6 +252,8 @@ export default function PromptScreen() {
               }}
               onDismiss={() => setInviteToRate(false)}
             />
+          ) : offerTool && tool ? (
+            <ToolOffer tool={tool} onOpen={openTool} onDismiss={() => setOfferTool(false)} />
           ) : null
         }
       />
@@ -581,6 +617,39 @@ function MoreLikeThis({ prompt }: { prompt: FeedPrompt }) {
   );
 }
 
+/**
+ * Shown right after a copy, above the bottom bar: the prompt is on the
+ * clipboard, and one tap opens the AI app it was written for.
+ */
+function ToolOffer({ tool, onOpen, onDismiss }: { tool: ToolApp; onOpen: () => void; onDismiss: () => void }) {
+  const colors = useTheme();
+
+  return (
+    <View
+      style={[styles.invitation, { backgroundColor: colors.secondary }]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite">
+      <Ionicons name="checkmark-circle" size={20} color={colors.goldInk} />
+      <View style={styles.flex}>
+        <Text style={[styles.invitationText, { color: colors.foreground }]}>
+          Copied. Paste it in {tool.name}.
+        </Text>
+        <Pressable onPress={onOpen} hitSlop={8} accessibilityRole="button">
+          <Text style={[styles.invitationLink, { color: colors.goldInk }]}>Open {tool.name} →</Text>
+        </Pressable>
+      </View>
+      <Pressable
+        onPress={onDismiss}
+        hitSlop={12}
+        style={styles.invitationClose}
+        accessibilityRole="button"
+        accessibilityLabel={`Dismiss open in ${tool.name}`}>
+        <Ionicons name="close" size={18} color={colors.mutedForeground} />
+      </Pressable>
+    </View>
+  );
+}
+
 /** Web's RatingInvitation (web #130), as a card above the bottom bar. */
 function RatingInvitation({ onRate, onDismiss }: { onRate: () => void; onDismiss: () => void }) {
   const colors = useTheme();
@@ -592,10 +661,10 @@ function RatingInvitation({ onRate, onDismiss }: { onRate: () => void; onDismiss
       accessibilityLiveRegion="polite">
       <View style={styles.flex}>
         <Text style={[styles.invitationText, { color: colors.foreground }]}>
-          How accurate was this prompt?
+          Did it work?
         </Text>
         <Pressable onPress={onRate} hitSlop={8} accessibilityRole="button">
-          <Text style={[styles.invitationLink, { color: colors.goldInk }]}>Rate this prompt</Text>
+          <Text style={[styles.invitationLink, { color: colors.goldInk }]}>Rate how close you got</Text>
         </Pressable>
       </View>
       <Pressable
