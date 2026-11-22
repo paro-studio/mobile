@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { BecomeCreator } from '@/components/become-creator';
 import { dialog } from '@/components/dialog';
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { Message } from '@/components/message';
@@ -20,13 +21,16 @@ import {
   DailyLimitError,
   getUploadsLeft,
 } from '@/services/prompts';
+import { canPost } from '@/lib/creators';
 import { clearDraft } from '@/lib/drafts';
+import { getLastTool, setLastTool } from '@/lib/last-tool';
 import { offerNotifications } from '@/lib/notifications';
 import { acceptTerms, hasAcceptedTerms } from '@/lib/terms';
 import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/services/storage';
 
 /**
- * Post a prompt.
+ * Post a prompt, for creators and verified accounts. Everyone else sees how to
+ * become a creator instead. The database has the final say on who may post.
  *
  * The order matters: upload the image, create the prompt
  * straight away, and delete the image if creating the prompt fails. Prompt
@@ -44,7 +48,11 @@ export default function CreateScreen() {
       </View>
       {user ? (
         profile ? (
-          <CreateForm userId={user.id} verified={profile.verified} />
+          canPost(profile) ? (
+            <CreateForm userId={user.id} verified={profile.verified} />
+          ) : (
+            <BecomeCreator />
+          )
         ) : profileError ? (
           <Message
             title="Could not load your account"
@@ -58,7 +66,7 @@ export default function CreateScreen() {
         <Message
           icon="add-circle-outline"
           title="Share your own prompts"
-          body="Sign in to post the images you made and the prompts behind them.">
+          body="Sign in to post as a Paro creator, or to apply to become one.">
           <GoogleSignInButton />
         </Message>
       )}
@@ -85,6 +93,13 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
     staleTime: Infinity,
   });
 
+  // The tool from the last post, so the form starts with it picked.
+  const lastTool = useQuery({
+    queryKey: ['last-tool', userId],
+    queryFn: () => getLastTool(userId),
+    staleTime: Infinity,
+  });
+
   const post = useMutation({
     // Try now even if the phone looks offline, and fail with a message,
     // rather than wait silently behind a spinner for a connection.
@@ -98,7 +113,9 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
         throw error;
       }
     },
-    onSuccess: async (id) => {
+    onSuccess: async (id, { aiTool }) => {
+      await setLastTool(userId, aiTool);
+      queryClient.setQueryData(['last-tool', userId], aiTool);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Before the form remounts, or it would load the draft straight back.
       await clearDraft(userId);
@@ -126,7 +143,9 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['uploads-left', userId] }),
   });
 
-  if (terms.data === undefined) return <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />;
+  if (terms.data === undefined || lastTool.isPending) {
+    return <ActivityIndicator style={styles.loading} color={colors.mutedForeground} />;
+  }
 
   if (!terms.data) {
     return (
@@ -153,6 +172,7 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
     <PromptForm
       key={formKey}
       draftFor={userId}
+      initial={lastTool.data ? { aiTool: lastTool.data } : undefined}
       submitLabel="Post prompt"
       busy={post.isPending}
       onSubmit={(values) => post.mutate(values)}

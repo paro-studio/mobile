@@ -15,7 +15,7 @@ const REASONS: Record<string, string> = {
   save: 'Sign in to save prompts to your library.',
   follow: 'Sign in to follow creators.',
   rate: 'Sign in to rate prompts.',
-  post: 'Sign in to share your own prompts.',
+  post: 'Sign in to post your prompts, or to apply as a creator.',
   report: 'Sign in to send a report.',
   block: 'Sign in to block accounts.',
 };
