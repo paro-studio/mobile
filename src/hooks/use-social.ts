@@ -221,20 +221,58 @@ export function useCreator(userId: string) {
 }
 
 /**
- * Follow and unfollow from a row in a Followers or Following list. Shares its
- * queue with the profile's own Follow button, so taps in both places stay in
- * order. `listKey` is the list the row is in, which shows the change at once.
+ * Follow and unfollow someone from a row in a list: Followers, Following, or
+ * Activity's Follow back. Shares its queue with the profile's own Follow
+ * button, so taps in different places stay in order. `queryKey` is the list
+ * the row is in; `showFollowing` shows the change there at once, and the
+ * list reloads from the server afterwards, which also undoes a failure.
  */
-export function useFollowPerson(person: FollowPerson, listKey: QueryKey) {
-  const queryClient = useQueryClient();
+export function useFollowToggle({
+  personId,
+  following,
+  queryKey,
+  showFollowing,
+}: {
+  personId: string;
+  following: boolean;
+  queryKey: QueryKey;
+  showFollowing: (active: boolean) => void;
+}) {
   const { user } = useAuth();
 
   const setFollowing = useSocialMutation({
-    key: ['follow', person.id],
-    queryKey: listKey,
+    key: ['follow', personId],
+    queryKey,
     reason: 'follow',
-    mutationFn: (viewerId, active: boolean) => setFollow(viewerId, person.id, active),
-    optimistic: (active) =>
+    mutationFn: (viewerId, active: boolean) => setFollow(viewerId, personId, active),
+    optimistic: showFollowing,
+    // Their follower count, your following count, the other lists, Activity
+    // and the Following feed.
+    alsoInvalidate: [
+      ['creator', personId],
+      ['creator', user?.id],
+      ['follows'],
+      ['activity'],
+      ['prompts', 'feed', 'following'],
+    ],
+    failure: 'The follow could not be saved. Please try again.',
+    haptic: () => Haptics.selectionAsync(),
+  });
+
+  return () => {
+    setFollowing(!following);
+    if (!following && user) void offerNotifications('followed');
+  };
+}
+
+/** useFollowToggle for a row in a Followers or Following list. */
+export function useFollowPerson(person: FollowPerson, listKey: QueryKey) {
+  const queryClient = useQueryClient();
+  return useFollowToggle({
+    personId: person.id,
+    following: person.followedByViewer,
+    queryKey: listKey,
+    showFollowing: (active) =>
       queryClient.setQueryData<InfiniteData<FollowPerson[]>>(listKey, (data) =>
         data && {
           ...data,
@@ -243,15 +281,5 @@ export function useFollowPerson(person: FollowPerson, listKey: QueryKey) {
           ),
         }
       ),
-    // Their follower count, your following count, the other lists and the Following feed.
-    alsoInvalidate: [['creator', person.id], ['creator', user?.id], ['follows'], ['prompts', 'feed', 'following']],
-    failure: 'The follow could not be saved. Please try again.',
-    haptic: () => Haptics.selectionAsync(),
   });
-
-  return () => {
-    const follow = !person.followedByViewer;
-    setFollowing(follow);
-    if (follow && user) void offerNotifications('followed');
-  };
 }

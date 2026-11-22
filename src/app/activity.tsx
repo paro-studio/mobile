@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,12 +16,14 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FollowButton } from '@/components/follow-button';
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { Message } from '@/components/message';
 import { Screen, ScreenTitle } from '@/components/screen';
 import { FontSize, Fonts, MaxFontScale, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useActivitySeen, useMarkActivitySeen } from '@/hooks/use-activity';
 import { useAuth } from '@/hooks/use-auth';
+import { useFollowToggle } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
 import {
   enableNotifications,
@@ -200,6 +202,8 @@ function Row({ item, now, fresh }: { item: ActivityItem; now: number; fresh: boo
         {item.kind === 'rating' && <Stars rating={item.rating} />}
       </View>
 
+      {item.kind === 'follow' && <FollowBack item={item} />}
+
       {item.kind !== 'follow' && (
         <Image
           source={{ uri: item.prompt.imageUrl }}
@@ -210,6 +214,32 @@ function Row({ item, now, fresh }: { item: ActivityItem; now: number; fresh: boo
         />
       )}
     </Pressable>
+  );
+}
+
+/**
+ * Follow back, on a "started following you" row. Becomes Following once you
+ * do, and works like every other Follow button: at once, undone on failure.
+ */
+function FollowBack({ item }: { item: Extract<ActivityItem, { kind: 'follow' }> }) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const queryKey = ['activity', user?.id];
+
+  const toggle = useFollowToggle({
+    personId: item.actor.id,
+    following: item.followingBack,
+    queryKey,
+    showFollowing: (active) =>
+      queryClient.setQueryData<ActivityItem[]>(queryKey, (list) =>
+        list?.map((row) =>
+          row.kind === 'follow' && row.actor.id === item.actor.id ? { ...row, followingBack: active } : row
+        )
+      ),
+  });
+
+  return (
+    <FollowButton following={item.followingBack} onPress={toggle} name={handle(item.actor)} label="Follow back" />
   );
 }
 
