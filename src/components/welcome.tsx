@@ -165,12 +165,18 @@ export function Welcome({ closed }: { closed: boolean }) {
           The prompt behind every image
         </Text>
         <Text style={[styles.body, { color: colors.mutedForeground }]}>
-          Browse AI images, copy the exact prompt that made each one, and share
-          your own.
+          Copy and recreate the prompts behind AI images, for Gemini, ChatGPT
+          and more.
         </Text>
 
         <View style={styles.actions}>
           <GoogleSignInButton variant="primary" onSignedIn={close} />
+          {/* Said up front, so the sign in at the first Copy is no surprise. */}
+          <Text
+            style={[styles.small, styles.hint, { color: colors.mutedForeground }]}
+          >
+            Sign in to copy prompts
+          </Text>
           <Pressable
             onPress={close}
             style={({ pressed }) => [
@@ -357,5 +363,8 @@ const styles = StyleSheet.create({
   },
   link: {
     textDecorationLine: "underline",
+  },
+  hint: {
+    marginTop: Spacing.xs,
   },
 });

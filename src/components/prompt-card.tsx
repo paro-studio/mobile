@@ -94,7 +94,8 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
           }}
         />
 
-        {/* Copy and more, on the image, as on the website's cards. */}
+        {/* Copy, on the image: the one action a card is for. More options
+            sit beside the title, off the picture. */}
         <Pressable
           onPress={() => copy(prompt.id)}
           disabled={copyState === 'copying'}
@@ -108,19 +109,21 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
             <Ionicons name={copyState === 'copied' ? 'checkmark' : 'copy-outline'} size={16} color="#fff" />
           )}
         </Pressable>
-        <Pressable
-          onPress={openActions}
-          hitSlop={6}
-          style={[styles.overlayButton, styles.overlayRight]}
-          accessibilityRole="button"
-          accessibilityLabel={`More options for ${prompt.title}`}>
-          <Ionicons name="ellipsis-vertical" size={16} color="#fff" />
-        </Pressable>
       </View>
 
-      <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={2}>
-        {prompt.title}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={2}>
+          {prompt.title}
+        </Text>
+        <Pressable
+          onPress={openActions}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
+          style={styles.more}
+          accessibilityRole="button"
+          accessibilityLabel={`More options for ${prompt.title}`}>
+          <Ionicons name="ellipsis-vertical" size={16} color={colors.mutedForeground} />
+        </Pressable>
+      </View>
 
       <View style={styles.row}>
         {prompt.creator && (
@@ -153,12 +156,14 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
           is styled as a control (larger, in the text color, red when liked) so
           it does not read as just another number. Copying has its own button
           on the image, so the copy count stays a quiet statistic. The rating
-          sits apart on the right, and only once someone has rated: most
-          prompts have no rating yet, and a column of "Not rated" made the
-          feed look empty. */}
+          sits apart on the right, and only once someone has rated. A count
+          of 0 is left out too, the heart staying as the control: most
+          prompts are new, and a column of zeros made the feed look empty. */}
       <View style={styles.stats}>
         <View style={styles.statsLeft}>
-          <Stat icon="copy-outline" value={prompt.copyCount} color={colors.mutedForeground} />
+          {prompt.copyCount > 0 && (
+            <Stat icon="copy-outline" value={prompt.copyCount} color={colors.mutedForeground} />
+          )}
           <Pressable
             onPress={() => {
               if (!like.liked) popHeart();
@@ -176,15 +181,17 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
                 color={like.liked ? colors.destructive : colors.foreground}
               />
             </Animated.View>
-            <Text
-              style={[
-                styles.meta,
-                styles.number,
-                { color: like.liked ? colors.destructive : colors.mutedForeground },
-              ]}
-              maxFontSizeMultiplier={MaxFontScale.tight}>
-              {prompt.likeCount.toLocaleString()}
-            </Text>
+            {prompt.likeCount > 0 && (
+              <Text
+                style={[
+                  styles.meta,
+                  styles.number,
+                  { color: like.liked ? colors.destructive : colors.mutedForeground },
+                ]}
+                maxFontSizeMultiplier={MaxFontScale.tight}>
+                {prompt.likeCount.toLocaleString()}
+              </Text>
+            )}
           </Pressable>
         </View>
 
@@ -241,14 +248,21 @@ const styles = StyleSheet.create({
   overlayLeft: {
     left: Spacing.sm,
   },
-  overlayRight: {
-    right: Spacing.sm,
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
+  },
+  more: {
+    // Lines the dots up with the first line of the title.
+    paddingTop: 2,
   },
   title: {
     fontFamily: Fonts.serif,
     fontSize: FontSize.base,
     lineHeight: 19,
-    marginTop: Spacing.md,
+    flex: 1,
   },
   row: {
     flexDirection: 'row',

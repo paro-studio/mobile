@@ -16,28 +16,27 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme, useThemeName } from '@/hooks/use-theme';
 import { FEED_PAGE_SIZE, getFeedPage, type FeedSort } from '@/services/prompts';
 
-const SORT_LABELS: Record<FeedSort, { tab: string; heading: string }> = {
-  newest: { tab: 'Newest', heading: 'Latest Prompts' },
-  most_copied: { tab: 'Most copied', heading: 'Most Copied' },
-  following: { tab: 'Following', heading: 'Following' },
+const SORT_LABELS: Record<FeedSort, string> = {
+  newest: 'Newest',
+  most_copied: 'Most copied',
+  following: 'Following',
 };
 
 /**
  * The feed. Public, no account needed, which is the single most important
  * difference from the website.
  *
- * Laid out after parostudios.in on a phone: the logo bar, then a serif heading
- * over a two column masonry with a 10pt gutter. Two column masonry with natural
+ * Laid out after parostudios.in on a phone: the logo bar, then the tags and
+ * the sort, over a two column masonry with a 10pt gutter. Two column masonry with natural
  * aspect ratios is the product's visual signature and works better on a phone
  * than on desktop. CSS columns do not exist here, so this is FlashList in
  * masonry mode, which also recycles views, and that matters for a long image
  * feed.
  *
- * The tags and heading scroll with the list rather than sitting fixed, so the
+ * The tags and sort scroll with the list rather than sitting fixed, so the
  * images get the whole screen once you start scrolling.
  */
 export default function FeedScreen() {
-  const colors = useTheme();
   const { user } = useAuth();
   const [chosenSort, setSort] = useState<FeedSort>('newest');
   const [tags, setTags] = useState<string[]>([]);
@@ -96,10 +95,9 @@ export default function FeedScreen() {
               onToggle={toggleTag}
               onClear={() => setTags([])}
             />
+            {/* No heading above the grid: the chosen sort already says what
+                this is, and with Following there was no room for both. */}
             <View style={styles.sectionRow}>
-              <Text style={[styles.heading, { color: colors.foreground }]}>
-                {SORT_LABELS[sort].heading}
-              </Text>
               <SortPicker options={sorts} value={sort} onChange={setSort} />
             </View>
           </View>
@@ -215,7 +213,7 @@ function SortPicker({
                 styles.sortLabel,
                 { color: active ? colors.foreground : colors.mutedForeground },
               ]}>
-              {SORT_LABELS[option].tab}
+              {SORT_LABELS[option]}
             </Text>
           </Pressable>
         );
@@ -273,15 +271,7 @@ const styles = StyleSheet.create({
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
     paddingHorizontal: GUTTER,
-  },
-  heading: {
-    fontFamily: Fonts.serif,
-    fontSize: FontSize.lg,
-    letterSpacing: -0.4,
-    flexShrink: 1,
   },
   sortRow: {
     flexDirection: 'row',

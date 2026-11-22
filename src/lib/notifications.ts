@@ -25,7 +25,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
-import Constants from 'expo-constants';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { Linking, Platform } from 'react-native';
@@ -35,7 +35,11 @@ import { supabase } from '@/lib/supabase';
 
 type Notifications = typeof import('expo-notifications');
 
-const available = requireOptionalNativeModule('ExpoPushTokenManager') != null;
+// Expo Go has part of the native side but not all of it, and loading the
+// module there throws, so it counts as having none.
+const available =
+  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient &&
+  requireOptionalNativeModule('ExpoPushTokenManager') != null;
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- only once the native side is known to exist
 const load = () => require('expo-notifications') as Notifications;

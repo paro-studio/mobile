@@ -1,37 +1,60 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Message } from '@/components/message';
 import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
 import { Screen } from '@/components/screen';
 import { TagFilter } from '@/components/tag-filter';
+import { ToolBadge } from '@/components/tool-badge';
+import { AI_TOOLS, OTHER_AI_TOOL } from '@/constants/ai-tools';
 import { STANDARD_TAGS } from '@/constants/tags';
 import { FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { dailyMix, styleCovers, today, toolsInUse, trending } from '@/lib/explore';
 import { addRecentSearch, getRecentSearches, removeRecentSearch } from '@/lib/recent-searches';
 import { cleanSearch } from '@/lib/search-text';
-import { FEED_PAGE_SIZE, searchPrompts } from '@/services/prompts';
+import { FEED_PAGE_SIZE, getExplorePool, searchPrompts, type FeedPrompt } from '@/services/prompts';
 import { searchCreators, type CreatorResult } from '@/services/profiles';
 
 /** Wait this long after the last keystroke before searching. */
 const DEBOUNCE_MS = 300;
 
 /**
- * Search. Server side, so it finds every prompt, not only the newest
- * 100 like web does (web #82). Matches prompt titles and tags, and creators by
- * username or name. Tag chips filter with or without a query.
+ * The style tiles' fade: thin, faint layers, each starting a little lower and
+ * all running to the bottom edge, so the dark builds up smoothly. Strips laid
+ * end to end left visible seams between them.
+ */
+const FADE_LAYERS = 20;
+const FADE = Array.from({ length: FADE_LAYERS }, (_, layer) => `${(layer / FADE_LAYERS) * 100}%` as const);
+
+/** How many prompts the Trending row holds. */
+const TRENDING_COUNT = 10;
+
+/** The tools Explore can list. "Other" is a choice, not a tool. */
+const LISTED_TOOLS = AI_TOOLS.filter((tool) => tool !== OTHER_AI_TOOL);
+
+/**
+ * Search, and Explore before anything is typed.
  *
- * With nothing typed and no tags picked, it shows recent searches.
+ * Search is server side, so it finds every prompt, not only the newest 100
+ * like web does (web #82). It matches prompt titles and tags, and creators by
+ * username or name, creators first. Tags and a tool narrow it, with or
+ * without words.
+ *
+ * With nothing typed or picked, the page is Explore: recent searches, what is
+ * trending, the tools, the styles as picture tiles, and a daily mix. Picking
+ * a tool or style turns it into results; clearing them, or Back, returns.
  */
 export default function SearchScreen() {
   const colors = useTheme();
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [tool, setTool] = useState<string>();
   const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => {
@@ -43,7 +66,26 @@ export default function SearchScreen() {
     return () => clearTimeout(timer);
   }, [input]);
 
-  const active = query.length > 0 || tags.length > 0;
+  const active = query.length > 0 || tags.length > 0 || tool !== undefined;
+
+  const clearAll = useCallback(() => {
+    setInput('');
+    setQuery('');
+    setTags([]);
+    setTool(undefined);
+  }, []);
+
+  // Back from results goes to Explore, not out of the app.
+  useFocusEffect(
+    useCallback(() => {
+      if (!active) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        clearAll();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [active, clearAll])
+  );
 
   const remember = (value: string) => addRecentSearch(value).then(setRecent);
 
@@ -89,26 +131,50 @@ export default function SearchScreen() {
             </Pressable>
           )}
         </View>
-        <TagFilter tags={STANDARD_TAGS} selected={tags} onToggle={toggleTag} onClear={() => setTags([])} />
+        {/* The filters show once something is being searched; before that,
+            Explore's style tiles do their job. */}
+        {active && (
+          <TagFilter
+            tags={STANDARD_TAGS}
+            selected={tags}
+            onToggle={toggleTag}
+            onClear={() => setTags([])}
+            leading={
+              tool && (
+                <Pressable
+                  onPress={() => setTool(undefined)}
+                  hitSlop={{ top: 8, bottom: 8 }}
+                  style={[styles.toolFilter, { backgroundColor: colors.foreground }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove the ${tool} filter`}>
+                  <ToolBadge tool={tool} color={colors.background} full />
+                  <Ionicons name="close" size={14} color={colors.background} />
+                </Pressable>
+              )
+            }
+          />
+        )}
       </View>
 
       {active ? (
-        <Results query={query} tags={tags} />
+        <Results query={query} tags={tags} tool={tool} />
       ) : (
-        <Recent
-          items={recent}
-          onPick={runRecent}
-          onRemove={(value) => removeRecentSearch(value).then(setRecent)}
+        <Explore
+          recent={recent}
+          onPickRecent={runRecent}
+          onRemoveRecent={(value) => removeRecentSearch(value).then(setRecent)}
+          onPickTag={(tag) => setTags([tag])}
+          onPickTool={setTool}
         />
       )}
     </Screen>
   );
 }
 
-function Results({ query, tags }: { query: string; tags: string[] }) {
+function Results({ query, tags, tool }: { query: string; tags: string[]; tool?: string }) {
   const prompts = useInfiniteQuery({
-    queryKey: ['search', query, tags],
-    queryFn: ({ pageParam }) => searchPrompts(query, tags, pageParam),
+    queryKey: ['search', query, tags, tool],
+    queryFn: ({ pageParam }) => searchPrompts(query, tags, pageParam, tool),
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length < FEED_PAGE_SIZE ? undefined : allPages.length,
@@ -137,6 +203,11 @@ function Results({ query, tags }: { query: string; tags: string[] }) {
         <View>
           {people.length > 0 && <CreatorRow creators={people} />}
           {results.length > 0 && <SectionTitle>Prompts</SectionTitle>}
+          {/* Creators matched but no prompts did: said quietly, so the empty
+              space below does not look like it is still loading. */}
+          {people.length > 0 && results.length === 0 && !prompts.isPending && !prompts.error && (
+            <NoPromptsLine query={query} />
+          )}
         </View>
       }
       empty={
@@ -151,12 +222,21 @@ function Results({ query, tags }: { query: string; tags: string[] }) {
         ) : people.length > 0 ? undefined : (
           <Message
             icon="search-outline"
-            title={query ? `Nothing found for "${query}"` : 'Nothing matches those tags'}
+            title={query ? `Nothing found for "${query}"` : 'Nothing matches those filters'}
             body="Try a different search or browse tags."
           />
         )
       }
     />
+  );
+}
+
+function NoPromptsLine({ query }: { query: string }) {
+  const colors = useTheme();
+  return (
+    <Text style={[styles.small, styles.noPrompts, { color: colors.mutedForeground }]}>
+      {`No prompts match '${query}'.`}
+    </Text>
   );
 }
 
@@ -200,7 +280,81 @@ function CreatorRow({ creators }: { creators: CreatorResult[] }) {
   );
 }
 
-function Recent({
+/**
+ * Explore: what Search shows before anything is typed. Everything comes from
+ * one request (getExplorePool) and is arranged on the phone.
+ */
+function Explore({
+  recent,
+  onPickRecent,
+  onRemoveRecent,
+  onPickTag,
+  onPickTool,
+}: {
+  recent: string[];
+  onPickRecent: (value: string) => void;
+  onRemoveRecent: (value: string) => void;
+  onPickTag: (tag: string) => void;
+  onPickTool: (tool: string) => void;
+}) {
+  const pool = useQuery({ queryKey: ['explore'], queryFn: getExplorePool, staleTime: 5 * 60 * 1000 });
+  // Read once per visit: the order should not change under someone's thumb.
+  const [now] = useState(() => Date.now());
+
+  const sections = useMemo(() => {
+    const prompts = pool.data ?? [];
+    const hot = trending(prompts, now, TRENDING_COUNT);
+    const hotIds = new Set(hot.map((prompt) => prompt.id));
+    return {
+      hot,
+      tools: toolsInUse(prompts, LISTED_TOOLS),
+      styles: styleCovers(prompts, STANDARD_TAGS),
+      // Trending prompts are already above; the mix is everything else.
+      mix: dailyMix(
+        prompts.filter((prompt) => !hotIds.has(prompt.id)),
+        today(now),
+        now
+      ),
+    };
+  }, [pool.data, now]);
+
+  return (
+    <PromptGrid
+      prompts={sections.mix}
+      refreshing={pool.isRefetching}
+      onRefresh={pool.refetch}
+      header={
+        <View style={styles.explore}>
+          {recent.length > 0 && <RecentRow items={recent} onPick={onPickRecent} onRemove={onRemoveRecent} />}
+          {sections.hot.length > 0 && <TrendingRow prompts={sections.hot} />}
+          {sections.tools.length > 1 && <ToolRow tools={sections.tools} onPick={onPickTool} />}
+          {sections.styles.length > 0 && <StyleRow styles={sections.styles} onPick={onPickTag} />}
+          {sections.mix.length > 0 && <SectionTitle>Explore</SectionTitle>}
+        </View>
+      }
+      empty={
+        pool.isPending ? (
+          <GridSkeleton />
+        ) : pool.error ? (
+          <Message
+            title="Could not load Explore"
+            body="Check your connection and try again."
+            action={{ label: 'Try again', onPress: () => pool.refetch() }}
+          />
+        ) : sections.hot.length > 0 ? undefined : (
+          <Message
+            icon="search-outline"
+            title="Find a prompt"
+            body="Search by title, tag or creator."
+          />
+        )
+      }
+    />
+  );
+}
+
+/** Recent searches as chips, each with its own remove button. */
+function RecentRow({
   items,
   onPick,
   onRemove,
@@ -211,41 +365,147 @@ function Recent({
 }) {
   const colors = useTheme();
 
-  if (items.length === 0) {
-    return (
-      <Message
-        icon="search-outline"
-        title="Find a prompt"
-        body="Search by title, tag or creator, or pick a tag above to browse."
-      />
-    );
-  }
+  return (
+    <View>
+      <SectionTitle>Recent</SectionTitle>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.chips}>
+        {items.map((item) => (
+          <View key={item} style={[styles.recentChip, { backgroundColor: colors.secondary }]}>
+            <Pressable
+              onPress={() => onPick(item)}
+              hitSlop={{ top: 8, bottom: 8 }}
+              style={styles.recentMain}
+              accessibilityRole="button"
+              accessibilityLabel={`Search for ${item}`}>
+              <Ionicons name="time-outline" size={14} color={colors.mutedForeground} />
+              <Text
+                style={[styles.chipLabel, { color: colors.secondaryForeground }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MaxFontScale.control}>
+                {item}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => onRemove(item)}
+              hitSlop={{ top: 8, bottom: 8, right: 6 }}
+              style={styles.recentRemove}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${item} from recent searches`}>
+              <Ionicons name="close" size={14} color={colors.mutedForeground} />
+            </Pressable>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Trending now: a sideways row of tall pictures, each opening its prompt. */
+function TrendingRow({ prompts }: { prompts: FeedPrompt[] }) {
+  const colors = useTheme();
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled">
-      <SectionTitle>Recent</SectionTitle>
-      {items.map((item) => (
-        <View key={item} style={styles.recentRow}>
+    <View>
+      <SectionTitle>Trending now</SectionTitle>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+        {prompts.map((prompt) => (
           <Pressable
-            onPress={() => onPick(item)}
-            style={styles.recentMain}
+            key={prompt.id}
+            onPress={() => router.push({ pathname: '/prompt/[id]', params: { id: prompt.id } })}
+            style={({ pressed }) => [styles.trending, { opacity: pressed ? 0.85 : 1 }]}
             accessibilityRole="button"
-            accessibilityLabel={`Search for ${item}`}>
-            <Ionicons name="time-outline" size={18} color={colors.mutedForeground} />
-            <Text style={[styles.recentText, { color: colors.foreground }]} numberOfLines={1}>
-              {item}
+            accessibilityLabel={`${prompt.title}, trending`}>
+            <Image
+              source={{ uri: prompt.imageUrl }}
+              style={[styles.trendingImage, { backgroundColor: colors.secondary }]}
+              contentFit="cover"
+              recyclingKey={prompt.id}
+            />
+            <Text
+              style={[styles.trendingTitle, { color: colors.foreground }]}
+              numberOfLines={2}
+              maxFontSizeMultiplier={MaxFontScale.tight}>
+              {prompt.title}
+            </Text>
+            <ToolBadge tool={prompt.aiTool} color={colors.mutedForeground} full />
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** By tool: one chip per tool with prompts, with its logo and how many. */
+function ToolRow({ tools, onPick }: { tools: { tool: string; count: number }[]; onPick: (tool: string) => void }) {
+  const colors = useTheme();
+
+  return (
+    <View>
+      <SectionTitle>By tool</SectionTitle>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {tools.map(({ tool, count }) => (
+          <Pressable
+            key={tool}
+            onPress={() => onPick(tool)}
+            hitSlop={{ top: 6, bottom: 6 }}
+            style={({ pressed }) => [
+              styles.toolChip,
+              { borderColor: colors.input, backgroundColor: pressed ? colors.secondary : 'transparent' },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Prompts for ${tool}, ${count}`}>
+            <ToolBadge tool={tool} color={colors.foreground} full />
+            <Text style={[styles.chipLabel, { color: colors.mutedForeground }]} maxFontSizeMultiplier={MaxFontScale.control}>
+              {count}
             </Text>
           </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Browse styles: the standard tags as picture tiles, each cover a real prompt. */
+function StyleRow({
+  styles: covers,
+  onPick,
+}: {
+  styles: { tag: string; imageUrl: string }[];
+  onPick: (tag: string) => void;
+}) {
+  const colors = useTheme();
+
+  return (
+    <View>
+      <SectionTitle>Browse styles</SectionTitle>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+        {covers.map(({ tag, imageUrl }) => (
           <Pressable
-            onPress={() => onRemove(item)}
-            style={styles.remove}
+            key={tag}
+            onPress={() => onPick(tag)}
+            style={({ pressed }) => [styles.style, { opacity: pressed ? 0.85 : 1, backgroundColor: colors.secondary }]}
             accessibilityRole="button"
-            accessibilityLabel={`Remove ${item} from recent searches`}>
-            <Ionicons name="close" size={18} color={colors.mutedForeground} />
+            accessibilityLabel={`Browse ${tag}`}>
+            <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            {/* A fade to dark at the bottom, so the white label reads on any
+                picture. Layers rather than a gradient view, which would need a
+                native library. */}
+            <View style={styles.styleFade} pointerEvents="none">
+              {FADE.map((top) => (
+                <View key={top} style={[styles.fadeLayer, { top }]} />
+              ))}
+            </View>
+            <Text style={styles.styleLabel} numberOfLines={1} maxFontSizeMultiplier={MaxFontScale.tight}>
+              {tag}
+            </Text>
           </Pressable>
-        </View>
-      ))}
-    </ScrollView>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -320,27 +580,101 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
     fontSize: FontSize.sm,
   },
-  recentRow: {
+  noPrompts: {
+    paddingHorizontal: GUTTER,
+    marginTop: Spacing.lg,
+  },
+  toolFilter: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: GUTTER,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+  },
+  explore: {
+    paddingBottom: Spacing.xs,
+  },
+  chips: {
+    gap: 6,
+    paddingHorizontal: GUTTER,
+  },
+  chipLabel: {
+    fontFamily: Fonts.sans,
+    fontSize: FontSize.sm,
+    flexShrink: 1,
+  },
+  recentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: Radius.sm,
+    maxWidth: 220,
   },
   recentMain: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    paddingLeft: 10,
+    paddingVertical: 6,
+    flexShrink: 1,
+  },
+  recentRemove: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  tiles: {
     gap: Spacing.md,
-    minHeight: TouchTarget,
+    paddingHorizontal: GUTTER,
   },
-  recentText: {
-    flex: 1,
-    fontFamily: Fonts.sans,
-    fontSize: FontSize.base,
+  trending: {
+    width: 132,
+    gap: 4,
   },
-  remove: {
-    width: TouchTarget + Spacing.sm,
-    height: TouchTarget,
+  trendingImage: {
+    width: 132,
+    aspectRatio: 3 / 4,
+    borderRadius: Radius.card,
+    marginBottom: 2,
+  },
+  trendingTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: FontSize.sm,
+  },
+  toolChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    minHeight: 36,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+  },
+  style: {
+    width: 112,
+    height: 140,
+    borderRadius: Radius.card,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  styleFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '55%',
+  },
+  fadeLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.06)',
+  },
+  styleLabel: {
+    color: '#fff',
+    fontFamily: Fonts.sansMedium,
+    fontSize: FontSize.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingBottom: Spacing.sm,
   },
 });

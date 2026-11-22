@@ -190,6 +190,7 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="prompt/[id]" />
         <Stack.Screen name="profile/[id]" />
+        <Stack.Screen name="follows/[id]" />
         <Stack.Screen name="edit-prompt/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />

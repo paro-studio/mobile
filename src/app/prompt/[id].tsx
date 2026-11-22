@@ -19,6 +19,7 @@ import { useCopyPrompt } from '@/hooks/use-copy-prompt';
 import { useCreator, usePromptSocial } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
 import { openToolApp, toolApp, type ToolApp } from '@/lib/ai-tool-app';
+import { postedAt } from '@/lib/activity-time';
 import { sharePrompt } from '@/lib/share';
 import { findCard } from '@/lib/card-cache';
 import { DEFAULT_RATIO, knownRatio } from '@/lib/image-ratios';
@@ -74,7 +75,6 @@ export default function PromptScreen() {
 
   // The feed already learned this image's shape, so open at the right height.
   const [aspectRatio, setAspectRatio] = useState(() => knownRatio(id) ?? DEFAULT_RATIO);
-  const [justCopied, setJustCopied] = useState(false);
   const [inviteToRate, setInviteToRate] = useState(false);
   const reduceMotion = useReducedMotion();
   const scrollRef = useRef<ScrollView>(null);
@@ -101,7 +101,6 @@ export default function PromptScreen() {
   const wentToTool = useRef(false);
 
   const afterCopy = () => {
-    setJustCopied(true);
     if (tool) setOfferTool(true);
     else void inviteRating();
   };
@@ -190,27 +189,9 @@ export default function PromptScreen() {
 
           {prompt.creator && <CreatorRow userId={prompt.userId} creator={prompt.creator} />}
 
-          <View style={styles.metaRow}>
-            <ToolBadge tool={prompt.aiTool} color={colors.foreground} />
-          </View>
-
           <Stats prompt={prompt} social={social} />
 
-          {prompt.tags.length > 0 && (
-            <View style={styles.tags}>
-              {prompt.tags.map((tag) => (
-                <Pressable
-                  key={tag}
-                  onPress={() => router.navigate({ pathname: '/', params: { tag } })}
-                  hitSlop={{ top: 6, bottom: 6 }}
-                  style={[styles.tag, { backgroundColor: colors.secondary }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Show prompts tagged ${tag}`}>
-                  <Text style={[styles.tagLabel, { color: colors.secondaryForeground }]}>{tag}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
+          {prompt.tags.length > 0 && <Tags key={prompt.id} tags={prompt.tags} />}
 
           {!isOwn && social && (
             <View onLayout={(event) => (ratingY.current = event.nativeEvent.layout.y)}>
@@ -220,7 +201,6 @@ export default function PromptScreen() {
                   setInviteToRate(false);
                   rate(value);
                 }}
-                justCopied={justCopied}
               />
             </View>
           )}
@@ -447,10 +427,18 @@ function Stats({ prompt, social }: { prompt: FeedPrompt; social: PromptSocial | 
   const colors = useTheme();
 
   return (
+    // The tool first, then the numbers. Wraps onto a second line on a narrow
+    // phone or with large text rather than squeezing. Views are always shown,
+    // so the row is never just the tool; a copy or like count of 0 is left
+    // out, as on the cards.
     <View style={styles.metaRow}>
+      <ToolBadge tool={prompt.aiTool} color={colors.foreground} />
+      <Text style={[styles.small, { color: colors.border }]} maxFontSizeMultiplier={MaxFontScale.tight}>
+        •
+      </Text>
       <Stat icon="eye-outline" value={prompt.viewCount} label="views" />
-      <Stat icon="copy-outline" value={prompt.copyCount} label="copies" />
-      {social && <Stat icon="heart-outline" value={social.likeCount} label="likes" />}
+      {prompt.copyCount > 0 && <Stat icon="copy-outline" value={prompt.copyCount} label="copies" />}
+      {social && social.likeCount > 0 && <Stat icon="heart-outline" value={social.likeCount} label="likes" />}
       {/* No rating yet says nothing: the stars to give the first one are just below. */}
       {social && social.ratingAverage !== null && (
         <View
@@ -463,6 +451,26 @@ function Stats({ prompt, social }: { prompt: FeedPrompt; social: PromptSocial | 
           <Text style={[styles.small, { color: colors.mutedForeground }]}>({social.ratingCount})</Text>
         </View>
       )}
+      <Posted at={prompt.createdAt} />
+    </View>
+  );
+}
+
+/** When it was posted, last in the row: "2d", or "12 Oct" once older than four weeks. */
+function Posted({ at }: { at: string }) {
+  const colors = useTheme();
+  // Read once when the page opens; it need not tick while someone reads.
+  const [now] = useState(() => Date.now());
+  const { short, spoken } = postedAt(at, now);
+
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={spoken}>
+      <Text style={[styles.small, { color: colors.border }]} maxFontSizeMultiplier={MaxFontScale.tight}>
+        •
+      </Text>
+      <Text style={[styles.small, { color: colors.mutedForeground }]} maxFontSizeMultiplier={MaxFontScale.tight}>
+        {short}
+      </Text>
     </View>
   );
 }
@@ -480,28 +488,121 @@ function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; va
   );
 }
 
+const TAG_GAP = 6;
+
 /**
- * "Does this prompt work?", web's Prompt Accuracy Rating. Nothing on web ever
- * asks for a rating, which is why most prompts have no rating yet, so after a
- * copy the line underneath asks directly.
+ * The tags, one line of them at first: as many as fit, then "+4" for the
+ * rest, which opens them all, with "Show less" to fold them back. Each tag
+ * opens the feed filtered by it.
+ *
+ * What fits depends on the words, the screen and the text size, so every
+ * chip is first laid out once, invisibly and in a single row, to measure it.
  */
-function Rating({
-  social,
-  onRate,
-  justCopied,
-}: {
-  social: PromptSocial;
-  onRate: (rating: number) => void;
-  justCopied: boolean;
-}) {
+function Tags({ tags }: { tags: string[] }) {
+  const colors = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  const [rowWidth, setRowWidth] = useState(0);
+  const [widths, setWidths] = useState<(number | undefined)[]>([]);
+  const [moreWidth, setMoreWidth] = useState(0);
+
+  const measured = rowWidth > 0 && moreWidth > 0 && tags.every((_, index) => widths[index] !== undefined);
+
+  // The most tags that fit on one line, leaving room for "+N" when some are left out.
+  let shown = tags.length;
+  if (measured) {
+    const fits = (count: number) => {
+      const used = widths.slice(0, count).reduce<number>((sum, width) => sum + (width ?? 0), 0);
+      const gaps = TAG_GAP * (count - 1);
+      const more = count < tags.length ? TAG_GAP + moreWidth : 0;
+      return used + gaps + more <= rowWidth;
+    };
+    while (shown > 1 && !fits(shown)) shown -= 1;
+  }
+  const hidden = tags.length - shown;
+
+  const chip = (tag: string) => (
+    <Pressable
+      key={tag}
+      onPress={() => router.navigate({ pathname: '/', params: { tag } })}
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={[styles.tag, { backgroundColor: colors.secondary }]}
+      accessibilityRole="button"
+      accessibilityLabel={`Show prompts tagged ${tag}`}>
+      <Text style={[styles.tagLabel, { color: colors.secondaryForeground }]}>{tag}</Text>
+    </Pressable>
+  );
+
+  const toggle = (label: string, accessibilityLabel: string) => (
+    <Pressable
+      onPress={() => setExpanded((open) => !open)}
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={[styles.tag, { backgroundColor: colors.secondary }]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}>
+      <Text style={[styles.tagLabel, { color: colors.mutedForeground }]}>{label}</Text>
+    </Pressable>
+  );
+
+  return (
+    <View>
+      {/* The measuring row: never seen, never read out. */}
+      <View
+        style={styles.tagsMeasure}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
+        {tags.map((tag, index) => (
+          <View
+            key={tag}
+            style={styles.tag}
+            onLayout={(event) => {
+              const width = event.nativeEvent.layout.width;
+              setWidths((current) => {
+                if (current[index] === width) return current;
+                const next = [...current];
+                next[index] = width;
+                return next;
+              });
+            }}>
+            <Text style={styles.tagLabel}>{tag}</Text>
+          </View>
+        ))}
+        <View style={styles.tag} onLayout={(event) => setMoreWidth(event.nativeEvent.layout.width)}>
+          <Text style={styles.tagLabel}>+99</Text>
+        </View>
+      </View>
+
+      <View style={styles.tags} onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}>
+        {/* Until measured, one line's worth of space is held but left empty,
+            so nothing jumps when the tags appear. */}
+        {!measured ? (
+          <View style={[styles.tag, styles.tagPlaceholder]}>
+            <Text style={styles.tagLabel}> </Text>
+          </View>
+        ) : expanded || hidden === 0 ? (
+          <>
+            {tags.map(chip)}
+            {hidden > 0 && toggle('Show less', 'Show fewer tags')}
+          </>
+        ) : (
+          <>
+            {tags.slice(0, shown).map(chip)}
+            {toggle(`+${hidden}`, `Show ${hidden} more ${hidden === 1 ? 'tag' : 'tags'}`)}
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * "Does this prompt work?", web's Prompt Accuracy Rating: the question and
+ * five stars, nothing else. The filled stars say what you gave, and the
+ * invitation above Copy is what asks after a copy.
+ */
+function Rating({ social, onRate }: { social: PromptSocial; onRate: (rating: number) => void }) {
   const colors = useTheme();
   const mine = social.myRating;
-
-  const hint = mine
-    ? `You rated it ${mine} out of 5. Tap to change.`
-    : justCopied
-      ? 'Copied. Once you have tried it, rate how well it worked.'
-      : 'Rate how closely the result matched the image.';
 
   return (
     <View style={[styles.rating, { borderColor: colors.border }]}>
@@ -514,7 +615,7 @@ function Rating({
             hitSlop={4}
             style={styles.star}
             accessibilityRole="button"
-            accessibilityLabel={`Rate ${value} out of 5`}
+            accessibilityLabel={mine === value ? `You rated ${value} out of 5` : `Rate ${value} out of 5`}
             accessibilityState={{ selected: mine === value }}>
             <Ionicons
               name={mine && value <= mine ? 'star' : 'star-outline'}
@@ -524,9 +625,6 @@ function Rating({
           </Pressable>
         ))}
       </View>
-      <Text style={[styles.small, { color: justCopied && !mine ? colors.foreground : colors.mutedForeground }]}>
-        {hint}
-      </Text>
     </View>
   );
 }
@@ -843,7 +941,17 @@ const styles = StyleSheet.create({
   tags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: TAG_GAP,
+  },
+  tagsMeasure: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    flexDirection: 'row',
+    opacity: 0,
+  },
+  tagPlaceholder: {
+    opacity: 0,
   },
   tag: {
     paddingHorizontal: 10,
@@ -866,6 +974,9 @@ const styles = StyleSheet.create({
   stars: {
     flexDirection: 'row',
     gap: Spacing.xs,
+    // Each star sits centred in a full touch target; this lines the first
+    // star's edge up with the text above.
+    marginLeft: -(TouchTarget - 28) / 2,
   },
   star: {
     width: TouchTarget,

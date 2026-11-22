@@ -10,11 +10,30 @@ import type { FeedPrompt } from '@/services/prompts';
 /** Every cached list of cards a prompt can appear in. */
 export const CARD_LISTS = [['prompts', 'feed'], ['creator-prompts'], ['library'], ['search']];
 
+/**
+ * Whether cached data is a paged list. Other things share these keys, like
+ * the Library's counts under ['library', 'saved', 'count'], and must be left
+ * alone.
+ */
+const isPaged = (data: unknown): data is InfiniteData<FeedPrompt[]> =>
+  typeof data === 'object' && data !== null && Array.isArray((data as InfiniteData<FeedPrompt[]>).pages);
+
+/** Lists kept whole rather than in pages: "More like this" and Explore. */
+const PLAIN_LISTS = [['related'], ['explore']];
+
 /** Whatever a list already loaded for this prompt, from any of the lists. */
 export function findCard(queryClient: QueryClient, id: string): FeedPrompt | undefined {
   for (const queryKey of CARD_LISTS) {
     for (const [, data] of queryClient.getQueriesData<InfiniteData<FeedPrompt[]>>({ queryKey })) {
-      const match = data?.pages.flat().find((prompt) => prompt.id === id);
+      if (!isPaged(data)) continue;
+      const match = data.pages.flat().find((prompt) => prompt.id === id);
+      if (match) return match;
+    }
+  }
+  for (const queryKey of PLAIN_LISTS) {
+    for (const [, list] of queryClient.getQueriesData<FeedPrompt[]>({ queryKey })) {
+      if (!Array.isArray(list)) continue;
+      const match = list.find((prompt) => prompt.id === id);
       if (match) return match;
     }
   }
@@ -39,10 +58,11 @@ export function patchCards(queryClient: QueryClient, id: string, changes: CardCh
 
   for (const queryKey of CARD_LISTS) {
     queryClient.setQueriesData<InfiniteData<FeedPrompt[]>>({ queryKey }, (data) =>
-      data && { ...data, pages: data.pages.map((page) => page.map(patch)) }
+      isPaged(data) ? { ...data, pages: data.pages.map((page) => page.map(patch)) } : data
     );
   }
-  // "More like this" keeps plain lists rather than pages.
-  queryClient.setQueriesData<FeedPrompt[]>({ queryKey: ['related'] }, (list) => list?.map(patch));
+  for (const queryKey of PLAIN_LISTS) {
+    queryClient.setQueriesData<FeedPrompt[]>({ queryKey }, (list) => (Array.isArray(list) ? list.map(patch) : list));
+  }
   queryClient.setQueryData<FeedPrompt | null>(['prompt', id], (prompt) => prompt && patch(prompt));
 }
