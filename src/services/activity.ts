@@ -30,7 +30,8 @@ export type Actor = {
 export type ActivityPrompt = { id: string; title: string; imageUrl: string };
 
 export type ActivityItem = { key: string; at: string; actor: Actor } & (
-  | { kind: 'follow' }
+  /** `followingBack`: whether you follow them too, for the Follow back button. */
+  | { kind: 'follow'; followingBack: boolean }
   | { kind: 'like'; prompt: ActivityPrompt }
   | { kind: 'rating'; prompt: ActivityPrompt; rating: number }
 );
@@ -86,9 +87,24 @@ export async function getActivity(userId: string): Promise<ActivityItem[]> {
     if (result.error) throw result.error;
   }
 
+  const followingBack = await followsAmong(
+    userId,
+    (followRows.data ?? []).flatMap((row) => (row.actor ? [row.actor.id] : []))
+  );
+
   const items: ActivityItem[] = [
     ...(followRows.data ?? []).flatMap((row) =>
-      row.actor ? [{ kind: 'follow' as const, key: `f${row.id}`, at: row.created_at, actor: toActor(row.actor) }] : []
+      row.actor
+        ? [
+            {
+              kind: 'follow' as const,
+              key: `f${row.id}`,
+              at: row.created_at,
+              actor: toActor(row.actor),
+              followingBack: followingBack.has(row.actor.id),
+            },
+          ]
+        : []
     ),
     ...(likeRows.data ?? []).flatMap((row) =>
       row.actor && row.prompt
@@ -120,6 +136,22 @@ export async function getActivity(userId: string): Promise<ActivityItem[]> {
   ];
 
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/**
+ * Which of these people the user follows, in one request. If it fails, the
+ * buttons just offer Follow back, and tapping one is safe: following someone
+ * you already follow changes nothing.
+ */
+async function followsAmong(userId: string, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from('follows')
+    .select('following_id')
+    .eq('follower_id', userId)
+    .in('following_id', [...new Set(ids)]);
+  if (error) return new Set();
+  return new Set(data.map((row) => row.following_id));
 }
 
 /**

@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { FollowButton } from '@/components/follow-button';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
 import { FontSize, Fonts, MaxFontScale, Radius, Spacing, TouchTarget } from '@/constants/theme';
@@ -157,7 +158,6 @@ function Person({
 }) {
   const colors = useTheme();
   const toggleFollow = useFollowPerson(person, listKey);
-  const following = person.followedByViewer;
 
   return (
     <View style={styles.row}>
@@ -199,27 +199,7 @@ function Person({
       {isViewer ? (
         <Text style={[styles.small, { color: colors.mutedForeground }]}>You</Text>
       ) : (
-        // Follow is the gold primary, Following the quiet outline: the same
-        // pair as on a profile.
-        <Pressable
-          onPress={toggleFollow}
-          hitSlop={6}
-          style={({ pressed }) => [
-            styles.follow,
-            following
-              ? { borderColor: colors.input, borderWidth: 1 }
-              : { backgroundColor: colors.primary, borderColor: colors.primary, borderWidth: 1 },
-            { opacity: pressed ? 0.7 : 1 },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={following ? `Unfollow ${person.displayName}` : `Follow ${person.displayName}`}
-          accessibilityState={{ selected: following }}>
-          <Text
-            maxFontSizeMultiplier={MaxFontScale.control}
-            style={[styles.followLabel, { color: following ? colors.foreground : colors.primaryForeground }]}>
-            {following ? 'Following' : 'Follow'}
-          </Text>
-        </Pressable>
+        <FollowButton following={person.followedByViewer} onPress={toggleFollow} name={person.displayName} />
       )}
     </View>
   );
@@ -314,18 +294,6 @@ const styles = StyleSheet.create({
   },
   small: {
     fontFamily: Fonts.sans,
-    fontSize: FontSize.sm,
-  },
-  follow: {
-    paddingHorizontal: Spacing.base,
-    minHeight: 34,
-    minWidth: 96,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-  },
-  followLabel: {
-    fontFamily: Fonts.sansMedium,
     fontSize: FontSize.sm,
   },
 });
