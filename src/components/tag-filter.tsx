@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Fonts, FontSize, MaxFontScale, Radius, Spacing } from '@/constants/theme';
@@ -16,11 +17,14 @@ export function TagFilter({
   selected,
   onToggle,
   onClear,
+  leading,
 }: {
   tags: readonly string[];
   selected: readonly string[];
   onToggle: (tag: string) => void;
   onClear: () => void;
+  /** Another filter shown first, in the same row, like Search's tool. */
+  leading?: ReactNode;
 }) {
   const colors = useTheme();
 
@@ -29,6 +33,7 @@ export function TagFilter({
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}>
+      {leading}
       {selected.length > 0 && (
         <Pressable
           onPress={onClear}

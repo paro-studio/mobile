@@ -210,6 +210,20 @@ export async function getLibraryPage(kind: LibraryKind, userId: string, page: nu
   );
 }
 
+/**
+ * How many prompts the viewer has saved or liked, for the Library switch.
+ * Only counts rows, no prompts come back. Deleting a prompt deletes its saves
+ * and likes too, so this matches what the list shows.
+ */
+export async function getLibraryCount(kind: LibraryKind, userId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from(kind === 'saved' ? 'saves' : 'likes')
+    .select('prompt_id', { count: 'exact', head: true })
+    .eq('user_id', userId);
+  if (error) throw error;
+  return count ?? 0;
+}
+
 /** Postgres' answer to an id that is not a valid uuid, as in a mistyped link. */
 export const INVALID_ID = '22P02';
 
@@ -422,12 +436,14 @@ export async function reportPrompt(
  * start of a word, so "cyber" finds "cyberpunk" and "portraits" finds
  * "portrait". Not the prompt text: signed out, the database refuses it.
  *
- * Tags narrow the results the same way as on the feed: any of them.
+ * Tags narrow the results the same way as on the feed: any of them. A tool,
+ * picked on Explore, narrows to prompts made for it.
  */
 export async function searchPrompts(
   query: string,
   tags: readonly string[],
-  page: number
+  page: number,
+  tool?: string
 ): Promise<FeedPrompt[]> {
   const from = page * FEED_PAGE_SIZE;
 
@@ -446,6 +462,7 @@ export async function searchPrompts(
   let request = supabase.from('prompts').select(FEED_COLUMNS);
   if (terms.length > 0) request = request.textSearch('fts', terms.join(' & '), { config: 'english' });
   if (tags.length > 0) request = request.overlaps('tags', [...tags]);
+  if (tool) request = request.eq('ai_tool', tool);
 
   const blocked = hiddenCreators();
   if (blocked) request = request.not('user_id', 'in', blocked);
@@ -454,6 +471,25 @@ export async function searchPrompts(
     .order('created_at', { ascending: false })
     .range(from, from + FEED_PAGE_SIZE - 1);
 
+  if (error) throw error;
+  return withViewerLikes((data as unknown as PromptRow[]).map(toFeedPrompt));
+}
+
+/** How many recent prompts Explore works from. The whole catalogue, for now. */
+const EXPLORE_POOL = 200;
+
+/**
+ * Everything Explore shows, from one request: the newest prompts as full
+ * cards. Trending, the style covers, the tools and the daily mix are all
+ * worked out from these on the phone (lib/explore), so no new database
+ * function is needed.
+ */
+export async function getExplorePool(): Promise<FeedPrompt[]> {
+  let request = supabase.from('prompts').select(FEED_COLUMNS);
+  const blocked = hiddenCreators();
+  if (blocked) request = request.not('user_id', 'in', blocked);
+
+  const { data, error } = await request.order('created_at', { ascending: false }).limit(EXPLORE_POOL);
   if (error) throw error;
   return withViewerLikes((data as unknown as PromptRow[]).map(toFeedPrompt));
 }

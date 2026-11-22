@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type InfiniteData, type QueryKey } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
@@ -7,6 +7,7 @@ import { dialog } from '@/components/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { patchCards } from '@/lib/card-cache';
 import { offerNotifications } from '@/lib/notifications';
+import type { FollowPerson } from '@/services/follows';
 import { getCreator, type Creator } from '@/services/profiles';
 import {
   getPromptSocial,
@@ -216,5 +217,41 @@ export function useCreator(userId: string) {
       // Signed out, the tap opened the sign in sheet and followed nobody.
       if (follow && user) void offerNotifications('followed');
     },
+  };
+}
+
+/**
+ * Follow and unfollow from a row in a Followers or Following list. Shares its
+ * queue with the profile's own Follow button, so taps in both places stay in
+ * order. `listKey` is the list the row is in, which shows the change at once.
+ */
+export function useFollowPerson(person: FollowPerson, listKey: QueryKey) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  const setFollowing = useSocialMutation({
+    key: ['follow', person.id],
+    queryKey: listKey,
+    reason: 'follow',
+    mutationFn: (viewerId, active: boolean) => setFollow(viewerId, person.id, active),
+    optimistic: (active) =>
+      queryClient.setQueryData<InfiniteData<FollowPerson[]>>(listKey, (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) =>
+            page.map((row) => (row.id === person.id ? { ...row, followedByViewer: active } : row))
+          ),
+        }
+      ),
+    // Their follower count, your following count, the other lists and the Following feed.
+    alsoInvalidate: [['creator', person.id], ['creator', user?.id], ['follows'], ['prompts', 'feed', 'following']],
+    failure: 'The follow could not be saved. Please try again.',
+    haptic: () => Haptics.selectionAsync(),
+  });
+
+  return () => {
+    const follow = !person.followedByViewer;
+    setFollowing(follow);
+    if (follow && user) void offerNotifications('followed');
   };
 }

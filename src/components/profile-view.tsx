@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
@@ -173,8 +174,13 @@ function ProfileHeader({ creator, action }: { creator: Creator; action?: ReactNo
           <Count
             value={creator.followerCount}
             label={creator.followerCount === 1 ? 'follower' : 'followers'}
+            onPress={() => router.push({ pathname: '/follows/[id]', params: { id: creator.id, list: 'followers' } })}
           />
-          <Count value={creator.followingCount} label="following" />
+          <Count
+            value={creator.followingCount}
+            label="following"
+            onPress={() => router.push({ pathname: '/follows/[id]', params: { id: creator.id, list: 'following' } })}
+          />
         </View>
 
         {/* The main action (Follow, or Edit on your own), then Share, in the
@@ -196,14 +202,27 @@ function ProfileHeader({ creator, action }: { creator: Creator; action?: ReactNo
   );
 }
 
-function Count({ value, label }: { value: number; label: string }) {
+/** A count under the name. Followers and following open their lists. */
+function Count({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   const colors = useTheme();
 
-  return (
+  const text = (
     <Text style={[styles.small, { color: colors.mutedForeground }]}>
       <Text style={[styles.countValue, { color: colors.foreground }]}>{value.toLocaleString()}</Text>{' '}
       {label}
     </Text>
+  );
+  if (!onPress) return text;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      accessibilityRole="button"
+      accessibilityLabel={`${value.toLocaleString()} ${label}, show list`}>
+      {text}
+    </Pressable>
   );
 }
 
