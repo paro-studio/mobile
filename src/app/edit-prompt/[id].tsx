@@ -8,6 +8,7 @@ import { PromptForm, type PromptFormValues } from '@/components/prompt-form';
 import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { canPost } from '@/lib/creators';
 import { useTheme } from '@/hooks/use-theme';
 import { EditLimitError, getPromptDraft, updatePrompt } from '@/services/prompts';
 import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/services/storage';
@@ -23,7 +24,7 @@ import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/serv
 export default function EditPromptScreen() {
   const colors = useTheme();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const draft = useQuery({
@@ -91,6 +92,9 @@ export default function EditPromptScreen() {
         <PromptForm
           initial={draft.data}
           existingImageUrl={draft.data.imageUrl}
+          // Someone who is no longer a creator keeps their prompts and can
+          // fix the words, but cannot put up a new picture.
+          imageLocked={!canPost(profile)}
           submitLabel="Save changes"
           busy={save.isPending}
           onSubmit={(values) => save.mutate(values)}

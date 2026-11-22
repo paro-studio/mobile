@@ -7,12 +7,23 @@ import { AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text
 
 import { dialog } from '@/components/dialog';
 import { Button } from '@/components/button';
+import { ToolBadge } from '@/components/tool-badge';
 import { AI_TOOLS, FEATURED_AI_TOOL, isKnownTool, OTHER_AI_TOOL } from '@/constants/ai-tools';
 import { STANDARD_TAGS } from '@/constants/tags';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/drafts';
 import type { PickedImage } from '@/services/storage';
+
+/**
+ * The tool picker's names: the card labels, but spelled out where the card
+ * shortens them, since this is where someone chooses.
+ */
+const PICKER_LABEL: Record<string, string> = {
+  'NANO BANANA (Gemini)': 'Nano Banana (Gemini)',
+  'Stable Diffusion': 'Stable Diffusion',
+  'Leonardo AI': 'Leonardo AI',
+};
 
 const TITLE_MAX = 100;
 const TAGS_MIN = 3;
@@ -32,8 +43,8 @@ export type PromptFormValues = {
  * an image, the prompt, a title up to 100 characters, the AI tool (Nano Banana
  * pinned first, "Other" opens a text box), and 3 to 8 tags.
  *
- * The prompt comes before the title, unlike web: it is what the
- * user already has in hand, and what the product is about.
+ * The title comes before the prompt, as on web: you name the picture while
+ * looking at it, then paste the long prompt below.
  *
  * This is the one place the prompt text is on screen, and only ever the user's
  * own: it is what they are typing, or, when editing, what they wrote.
@@ -46,6 +57,7 @@ export function PromptForm({
   onSubmit,
   notice,
   draftFor,
+  imageLocked = false,
 }: {
   initial?: Partial<Omit<PromptFormValues, 'image'>>;
   existingImageUrl?: string;
@@ -59,6 +71,12 @@ export function PromptForm({
    * Create passes it; Edit does not, since the prompt is already saved.
    */
   draftFor?: string;
+  /**
+   * The picture cannot be changed: a former creator editing an old prompt can
+   * fix its words and tags, but not post a new image. The database refuses it
+   * too; this only saves them trying.
+   */
+  imageLocked?: boolean;
 }) {
   const colors = useTheme();
 
@@ -122,8 +140,8 @@ export function PromptForm({
     setImage(null);
     setTitle('');
     setPrompt('');
-    setTool(FEATURED_AI_TOOL);
-    setCustomTool('');
+    setTool(isKnownTool(initialTool) ? initialTool : OTHER_AI_TOOL);
+    setCustomTool(isKnownTool(initialTool) ? '' : initialTool);
     setTags([]);
     setRestored(false);
     if (draftFor) clearDraft(draftFor);
@@ -204,17 +222,19 @@ export function PromptForm({
 
         <Pressable
           onPress={chooseImage}
-          disabled={busy}
+          disabled={busy || imageLocked}
           style={[styles.imageBox, { backgroundColor: colors.secondary, borderColor: colors.input }]}
-          accessibilityRole="button"
-          accessibilityLabel={preview ? 'Change image' : 'Add an image'}>
+          accessibilityRole={imageLocked ? 'image' : 'button'}
+          accessibilityLabel={imageLocked ? 'The prompt\'s image' : preview ? 'Change image' : 'Add an image'}>
           {preview ? (
             <>
               <Image source={{ uri: preview }} style={styles.preview} contentFit="cover" />
-              <View style={styles.changeBadge}>
-                <Ionicons name="camera-outline" size={14} color="#fff" />
-                <Text style={styles.changeLabel}>Change</Text>
-              </View>
+              {!imageLocked && (
+                <View style={styles.changeBadge}>
+                  <Ionicons name="camera-outline" size={14} color="#fff" />
+                  <Text style={styles.changeLabel}>Change</Text>
+                </View>
+              )}
             </>
           ) : (
             <View style={styles.imageEmpty}>
@@ -226,6 +246,24 @@ export function PromptForm({
             </View>
           )}
         </Pressable>
+        {imageLocked && (
+          <Text style={[styles.hint, { color: colors.mutedForeground }]}>
+            Only Paro creators can change a prompt&apos;s picture. You can still edit the words and tags.
+          </Text>
+        )}
+
+        <Field label="Title" hint={`${title.length}/${TITLE_MAX}`}>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Cinematic portrait, golden hour"
+            placeholderTextColor={colors.mutedForeground}
+            maxLength={TITLE_MAX}
+            returnKeyType="done"
+            editable={!busy}
+            style={inputStyle}
+          />
+        </Field>
 
         <Field label="Prompt" hint="Only people who sign in can copy it. It is never shown on screen.">
           <TextInput
@@ -251,25 +289,14 @@ export function PromptForm({
           )}
         </Field>
 
-        <Field label="Title" hint={`${title.length}/${TITLE_MAX}`}>
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Cinematic portrait, golden hour"
-            placeholderTextColor={colors.mutedForeground}
-            maxLength={TITLE_MAX}
-            returnKeyType="done"
-            editable={!busy}
-            style={inputStyle}
-          />
-        </Field>
 
         <Field label="AI tool">
           <View style={styles.chips}>
             {AI_TOOLS.map((option) => (
               <Chip
                 key={option}
-                label={option === FEATURED_AI_TOOL ? `🍌 ${option}` : option}
+                label={PICKER_LABEL[option] ?? option}
+                tool={option === OTHER_AI_TOOL ? undefined : option}
                 selected={tool === option}
                 onPress={() => setTool(option)}
                 wide={option === FEATURED_AI_TOOL}
@@ -355,11 +382,14 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function Chip({
   label,
+  tool,
   selected,
   onPress,
   wide,
 }: {
   label: string;
+  /** An AI tool, shown with its logo, as on the cards. */
+  tool?: string;
   selected: boolean;
   onPress: () => void;
   wide?: boolean;
@@ -377,10 +407,14 @@ function Chip({
       ]}
       accessibilityRole="button"
       accessibilityState={{ selected }}>
-      <Text
-        style={[styles.chipLabel, { color: selected ? colors.background : colors.secondaryForeground }]}>
-        {label}
-      </Text>
+      {tool ? (
+        <ToolBadge tool={tool} label={label} full color={selected ? colors.background : colors.secondaryForeground} />
+      ) : (
+        <Text
+          style={[styles.chipLabel, { color: selected ? colors.background : colors.secondaryForeground }]}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }

@@ -22,6 +22,8 @@ export type Profile = {
   fullName: string | null;
   avatarUrl: string | null;
   verified: boolean;
+  /** An approved creator. Posting is for creators and verified accounts. */
+  isCreator: boolean;
 };
 
 type ProfileRow = {
@@ -30,9 +32,10 @@ type ProfileRow = {
   full_name: string | null;
   avatar_url: string | null;
   verified: boolean;
+  is_creator: boolean;
 };
 
-const PROFILE_COLUMNS = "id, username, full_name, avatar_url, verified";
+const PROFILE_COLUMNS = "id, username, full_name, avatar_url, verified, is_creator";
 
 function toProfile(row: ProfileRow): Profile {
   return {
@@ -41,6 +44,8 @@ function toProfile(row: ProfileRow): Profile {
     fullName: row.full_name,
     avatarUrl: row.avatar_url,
     verified: row.verified,
+    // Absent only in a profile cached by an older version of the app.
+    isCreator: row.is_creator ?? false,
   };
 }
 

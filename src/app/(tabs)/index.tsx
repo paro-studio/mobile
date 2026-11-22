@@ -126,7 +126,7 @@ export default function FeedScreen() {
           ) : (
             <Message
               title="No prompts yet"
-              body="Be the first to share your creative prompt and inspire the community."
+              body="Check back soon for new prompts from Paro creators."
             />
           )
         }

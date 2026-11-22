@@ -15,6 +15,8 @@ export type Creator = {
   coverUrl: string | null;
   bio: string | null;
   verified: boolean;
+  /** An approved creator, who can post. */
+  isCreator: boolean;
   promptCount: number;
   followerCount: number;
   followingCount: number;
@@ -31,7 +33,7 @@ export async function getCreator(userId: string, viewerId: string | undefined): 
   const [profile, prompts, followed] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, username, full_name, avatar_url, cover_url, bio, verified, follower_count, following_count')
+      .select('id, username, full_name, avatar_url, cover_url, bio, verified, is_creator, follower_count, following_count')
       .eq('id', userId)
       .maybeSingle(),
     supabase.from('prompts').select('id', count).eq('user_id', userId),
@@ -57,6 +59,7 @@ export async function getCreator(userId: string, viewerId: string | undefined): 
     coverUrl: row.cover_url,
     bio: row.bio,
     verified: row.verified,
+    isCreator: row.is_creator,
     promptCount: prompts.count ?? 0,
     followerCount: row.follower_count ?? 0,
     followingCount: row.following_count ?? 0,

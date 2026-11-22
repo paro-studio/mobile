@@ -13,6 +13,7 @@ import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useBlock } from '@/hooks/use-blocks';
 import { useCreator } from '@/hooks/use-social';
 import { useTheme } from '@/hooks/use-theme';
+import { canPost } from '@/lib/creators';
 import { shareProfile } from '@/lib/share';
 import { FEED_PAGE_SIZE, getCreatorPromptsPage } from '@/services/prompts';
 import type { Creator } from '@/services/profiles';
@@ -117,6 +118,15 @@ export function ProfileView({ userId, ownAction }: { userId: string; ownAction?:
             body="Check your connection and pull down to try again."
             action={{ label: 'Try again', onPress: () => prompts.refetch() }}
           />
+        ) : isOwn && !canPost(creator) ? (
+          // Your own profile, not a creator: the way to become one, rather
+          // than an empty grid you cannot fill.
+          <Message
+            icon="sparkles-outline"
+            title="Become a Paro creator"
+            body="Creators post their prompts here for everyone to recreate. Apply from the Create tab."
+            action={{ label: 'Become a creator', onPress: () => router.navigate('/create') }}
+          />
         ) : (
           <Message
             icon="images-outline"
@@ -170,7 +180,11 @@ function ProfileHeader({ creator, action }: { creator: Creator; action?: ReactNo
         {creator.bio && <Text style={[styles.bio, { color: colors.foreground }]}>{creator.bio}</Text>}
 
         <View style={styles.stats}>
-          <Count value={creator.promptCount} label={creator.promptCount === 1 ? 'prompt' : 'prompts'} />
+          {/* Most accounts never post, so "0 prompts" is only shown to
+              people who can. */}
+          {(creator.promptCount > 0 || canPost(creator)) && (
+            <Count value={creator.promptCount} label={creator.promptCount === 1 ? 'prompt' : 'prompts'} />
+          )}
           <Count
             value={creator.followerCount}
             label={creator.followerCount === 1 ? 'follower' : 'followers'}
@@ -197,7 +211,9 @@ function ProfileHeader({ creator, action }: { creator: Creator; action?: ReactNo
         </View>
       </View>
 
-      <Text style={[styles.section, { color: colors.foreground }]}>Prompts</Text>
+      {(creator.promptCount > 0 || canPost(creator)) && (
+        <Text style={[styles.section, { color: colors.foreground }]}>Prompts</Text>
+      )}
     </View>
   );
 }

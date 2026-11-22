@@ -31,11 +31,24 @@ const PRESENTATION: Record<string, { label: string; emoji?: string; mark?: Image
 
 /**
  * `full` lets the label take all the room it is given. By default it stops at
- * 60%, which on a card leaves room for the creator's name beside it.
+ * 60%, which on a card leaves room for the creator's name beside it. `label`
+ * replaces the short name, as the post form's tool picker does.
  */
-export function ToolBadge({ tool, color, full = false }: { tool: string; color: string; full?: boolean }) {
+export function ToolBadge({
+  tool,
+  color,
+  full = false,
+  label: labelOverride,
+}: {
+  tool: string;
+  color: string;
+  full?: boolean;
+  label?: string;
+}) {
   // "Other" lets people type anything, so an unknown name is expected.
-  const { label, emoji, mark } = PRESENTATION[tool] ?? { label: tool };
+  const presentation = PRESENTATION[tool] ?? { label: tool };
+  const { emoji, mark } = presentation;
+  const label = labelOverride ?? presentation.label;
 
   return (
     <View style={[styles.badge, full && styles.full]} accessibilityLabel={tool}>
