@@ -14,6 +14,7 @@ import type { User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 
+import { signInErrorMessage } from "@/lib/sign-in-errors";
 import { supabase } from "@/lib/supabase";
 
 export type Profile = {
@@ -49,8 +50,28 @@ function toProfile(row: ProfileRow): Profile {
   };
 }
 
+/**
+ * The Google sign in under way, if any. Starting a second one would replace
+ * the first one's PKCE code verifier on the phone, and whichever came back
+ * first would then fail with "code challenge does not match". So a second tap,
+ * from any button, waits for the first instead.
+ */
+let googleFlow: Promise<"signed_in" | "cancelled"> | null = null;
+
+/** Whether a Google sign in started in this run of the app is still open. */
+export function isGoogleSignInRunning() {
+  return googleFlow !== null;
+}
+
 /** 'cancelled' covers the user closing the browser, which is not an error. */
-export async function signInWithGoogle(): Promise<"signed_in" | "cancelled"> {
+export function signInWithGoogle(): Promise<"signed_in" | "cancelled"> {
+  googleFlow ??= runGoogleSignIn().finally(() => {
+    googleFlow = null;
+  });
+  return googleFlow;
+}
+
+async function runGoogleSignIn(): Promise<"signed_in" | "cancelled"> {
   const redirectTo = Linking.createURL("auth/callback");
   // If sign in lands on the website instead of the app, Supabase refused this
   // address. A private IP here (Expo Go on Wi-Fi) is the usual reason.
@@ -116,11 +137,23 @@ export function finishSignIn(params: Record<string, string | string[] | undefine
   let exchange = exchanges.get(code);
   if (!exchange) {
     exchange = supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) throw error;
+      if (error) throw new Error(signInErrorMessage(error.message));
     });
     exchanges.set(code, exchange);
   }
   return exchange;
+}
+
+/**
+ * Email and password sign in, for Google Play's review account only. Google
+ * asks reviewers to "verify it's you" on their test phones, which they cannot
+ * do, so they get an account that does not go through Google. The form is
+ * hidden in the app, and the database refuses new email accounts other than
+ * that one (web repo, 20261127000000_google_only_signups.sql).
+ */
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(signInErrorMessage(error.message));
 }
 
 /**

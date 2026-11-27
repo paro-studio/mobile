@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { dialog } from '@/components/dialog';
 import { useTheme } from '@/hooks/use-theme';
-import { finishSignIn } from '@/services/auth';
+import { finishSignIn, isGoogleSignInRunning } from '@/services/auth';
 
 /**
  * Where Google sends the user back to.
@@ -22,7 +22,10 @@ export default function AuthCallback() {
   useEffect(() => {
     const leave = () => (router.canGoBack() ? router.back() : router.replace('/you'));
 
-    if (!params.code && !params.error) {
+    // A sign in started in this run of the app catches its own code. A link
+    // arriving here meanwhile is from an older, abandoned attempt, and
+    // exchanging it would use up the current attempt's verifier and break it.
+    if ((!params.code && !params.error) || isGoogleSignInRunning()) {
       leave();
       return;
     }
