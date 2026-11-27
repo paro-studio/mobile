@@ -4,7 +4,14 @@ What changed in each release of the Paro app. The version is what people see
 in Settings; the build number goes up with every EAS build. Each entry doubles
 as the Play Store release notes.
 
-## 1.1.0 (build 12, not released yet)
+## 1.1.1 (build 13)
+
+- Signing in with Google no longer fails with "code challenge does not match"
+  when a sign in was interrupted or started twice
+- Paro can be installed on devices without Wi-Fi or a portrait screen
+- A sign in for Google Play's reviewers
+
+## 1.1.0 (build 12)
 
 - Links to a prompt or profile that does not exist say so straight away,
   instead of offering a retry that can never work

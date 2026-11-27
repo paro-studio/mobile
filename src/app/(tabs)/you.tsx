@@ -1,12 +1,14 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { IconButton } from '@/components/icon-button';
 import { ProfileView } from '@/components/profile-view';
+import { ReviewSignIn } from '@/components/review-sign-in';
 import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -22,8 +24,21 @@ export default function YouScreen() {
   return <Screen>{user ? <SignedIn userId={user.id} /> : <SignedOut />}</Screen>;
 }
 
+/** Taps on the logo, in quick succession, that open the reviewer sign in. */
+const REVIEW_TAPS = 5;
+const TAP_WINDOW_MS = 3000;
+
 function SignedOut() {
   const colors = useTheme();
+  // Google Play's reviewers open their sign in by tapping the logo five times,
+  // as the review instructions say. Nothing tells anyone else it is there.
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const taps = useRef<number[]>([]);
+  const tapLogo = () => {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((at) => now - at < TAP_WINDOW_MS), now];
+    if (taps.current.length >= REVIEW_TAPS) setReviewOpen(true);
+  };
 
   const link = (label: string, url: string) => (
     <Text
@@ -35,8 +50,13 @@ function SignedOut() {
   );
 
   return (
-    <View style={styles.centre}>
-      <Image source={require('@/assets/images/logo.webp')} style={styles.logo} contentFit="contain" />
+    <ScrollView
+      contentContainerStyle={styles.centre}
+      keyboardShouldPersistTaps="handled"
+      onScrollBeginDrag={Keyboard.dismiss}>
+      <Pressable onPress={tapLogo} accessible={false}>
+        <Image source={require('@/assets/images/logo.webp')} style={styles.logo} contentFit="contain" />
+      </Pressable>
       <Text style={[styles.title, { color: colors.foreground }]}>Join Paro</Text>
       <Text style={[styles.body, { color: colors.mutedForeground }]}>
         Sign in to copy prompts, save the ones you love, and follow the creators behind them.
@@ -48,7 +68,8 @@ function SignedOut() {
         By continuing you agree to the {link('terms of use', TERMS_URL)} and{' '}
         {link('community guidelines', GUIDELINES_URL)}. See the {link('privacy policy', PRIVACY_URL)}.
       </Text>
-    </View>
+      {reviewOpen && <ReviewSignIn />}
+    </ScrollView>
   );
 }
 
@@ -81,7 +102,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   centre: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,

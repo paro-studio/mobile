@@ -19,6 +19,8 @@ type AuthContextValue = {
   /** Signed in, profile loaded, and no username picked yet. */
   needsUsername: boolean;
   signInWithGoogle: typeof auth.signInWithGoogle;
+  /** For Google Play's review account only. */
+  signInWithPassword: typeof auth.signInWithPassword;
   /**
    * Signs out on this phone. Resolves to false when the phone could not be
    * taken off this account's notifications, so the screen can say so.
@@ -141,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionLoading,
         needsUsername: !!user && !!profileQuery.data && !profileQuery.data.username,
         signInWithGoogle: auth.signInWithGoogle,
+        signInWithPassword: auth.signInWithPassword,
         signOut,
       }}>
       {children}
