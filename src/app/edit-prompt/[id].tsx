@@ -7,8 +7,8 @@ import { Message } from '@/components/message';
 import { PromptForm, type PromptFormValues } from '@/components/prompt-form';
 import { Screen } from '@/components/screen';
 import { FontSize, Fonts, Spacing } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
-import { canPost } from '@/lib/creators';
+import { profileQueryKey, useAuth } from '@/hooks/use-auth';
+import { canPost, isCreatorRefusal } from '@/lib/creators';
 import { useTheme } from '@/hooks/use-theme';
 import { EditLimitError, getPromptDraft, updatePrompt } from '@/services/prompts';
 import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/services/storage';
@@ -55,8 +55,14 @@ export default function EditPromptScreen() {
       }
       router.back();
     },
-    onError: (error) => {
+    onError: (error, { image }) => {
       console.warn('Edit failed', JSON.stringify(error), error);
+      // Only a new picture needs creator access; words and tags never do.
+      if (image && isCreatorRefusal(error)) {
+        void queryClient.invalidateQueries({ queryKey: profileQueryKey(user?.id) });
+        dialog.alert("Can't change the picture", "Only Paro creators can change a prompt's picture. You can still edit its words and tags.");
+        return;
+      }
       dialog.alert(
         error instanceof EditLimitError ? 'Daily limit reached' : 'Could not save',
         error instanceof ImageTooLargeError || error instanceof EditLimitError || __DEV__
