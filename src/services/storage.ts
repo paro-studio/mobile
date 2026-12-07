@@ -15,6 +15,7 @@ import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
+import { promptThumbPath } from '@/lib/prompt-thumb';
 import { supabase } from '@/lib/supabase';
 
 /** A picked image: where it is on the phone, and its size in pixels. */
@@ -25,6 +26,10 @@ const BUCKET_LIMITS = {
   banners: { max: 1600, quality: 0.85, bytes: 5 * 1024 * 1024 },
   'prompt-images': { max: 2048, quality: 0.9, bytes: 3 * 1024 * 1024 },
 } as const;
+
+// The small copy cards show. Cards are about half the screen wide, so 640
+// stays sharp on a 3x phone screen. Same bounds as web.
+const THUMB = { width: 640, maxHeight: 1600, quality: 0.8 };
 
 type Bucket = keyof typeof BUCKET_LIMITS;
 
@@ -79,7 +84,35 @@ async function upload(bucket: Bucket, path: string, data: ArrayBuffer, upsert: b
  */
 export async function uploadPromptImage(userId: string, image: PickedImage): Promise<string> {
   const data = await prepare(image, 'prompt-images');
-  return upload('prompt-images', `${userId}/${Crypto.randomUUID()}.jpg`, data, false);
+  const uuid = Crypto.randomUUID();
+  const url = await upload('prompt-images', `${userId}/${uuid}.jpg`, data, false);
+  // Before the prompt is created: storage only takes a small copy while its
+  // image is not on a prompt yet, so moderation always sees it.
+  await uploadPromptThumb(userId, uuid, image);
+  return url;
+}
+
+/**
+ * The small copy cards show, at {user_id}/{uuid}.thumb.jpg next to its image.
+ * Best effort: without it cards show the full image, so a failure here is
+ * logged and never stops a post.
+ */
+async function uploadPromptThumb(userId: string, uuid: string, image: PickedImage) {
+  try {
+    let context = ImageManipulator.manipulate(image.uri);
+    const scale = Math.min(THUMB.width / image.width, THUMB.maxHeight / image.height, 1);
+    if (scale < 1) context = context.resize({ width: Math.round(image.width * scale) });
+    const rendered = await context.renderAsync();
+    const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: THUMB.quality });
+    const data = await new File(saved.uri).arrayBuffer();
+
+    const { error } = await supabase.storage
+      .from('prompt-images')
+      .upload(`${userId}/${uuid}.thumb.jpg`, data, { contentType: 'image/jpeg', upsert: false });
+    if (error) console.warn('Prompt image small copy not uploaded', error.message);
+  } catch (error) {
+    console.warn('Prompt image small copy failed', error);
+  }
 }
 
 /**
@@ -91,7 +124,11 @@ export async function deletePromptImage(imageUrl: string) {
   const path = imageUrl.split('/prompt-images/')[1]?.split('?')[0];
   if (!path) return;
 
-  const { data, error } = await supabase.storage.from('prompt-images').remove([path]);
+  // Its small copy goes with it. Removing one that isn't there is fine.
+  const thumbPath = promptThumbPath(path);
+  const { data, error } = await supabase.storage
+    .from('prompt-images')
+    .remove(thumbPath ? [path, thumbPath] : [path]);
   // remove() reports success even when a policy hid the file, so check it went.
   if (error || !data?.length) console.warn('Prompt image not removed', path, error?.message);
 }

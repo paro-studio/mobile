@@ -24,6 +24,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GoogleSignInButton } from "@/components/google-sign-in";
+import { PromptImage } from "@/components/prompt-image";
 import {
   Duration,
   Fonts,
@@ -248,15 +249,19 @@ function DriftingColumn({
 
   return (
     <Animated.View style={[styles.column, moving]}>
-      {[...slots, ...slots].map((uri, index) => (
-        <Image
-          key={index}
-          source={uri ? { uri } : undefined}
-          style={[styles.tile, { backgroundColor: colors.secondary }]}
-          contentFit="cover"
-          transition={Duration.base}
-        />
-      ))}
+      {[...slots, ...slots].map((uri, index) =>
+        uri ? (
+          <PromptImage
+            key={index}
+            imageUrl={uri}
+            style={[styles.tile, { backgroundColor: colors.secondary }]}
+            contentFit="cover"
+            transition={Duration.base}
+          />
+        ) : (
+          <Image key={index} style={[styles.tile, { backgroundColor: colors.secondary }]} />
+        ),
+      )}
     </Animated.View>
   );
 }

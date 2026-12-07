@@ -7,6 +7,7 @@ import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInp
 
 import { Message } from '@/components/message';
 import { GridSkeleton, GUTTER, PromptGrid } from '@/components/prompt-grid';
+import { PromptImage } from '@/components/prompt-image';
 import { Screen } from '@/components/screen';
 import { TagFilter } from '@/components/tag-filter';
 import { ToolBadge } from '@/components/tool-badge';
@@ -419,8 +420,8 @@ function TrendingRow({ prompts }: { prompts: FeedPrompt[] }) {
             style={({ pressed }) => [styles.trending, { opacity: pressed ? 0.85 : 1 }]}
             accessibilityRole="button"
             accessibilityLabel={`${prompt.title}, trending`}>
-            <Image
-              source={{ uri: prompt.imageUrl }}
+            <PromptImage
+              imageUrl={prompt.imageUrl}
               style={[styles.trendingImage, { backgroundColor: colors.secondary }]}
               contentFit="cover"
               recyclingKey={prompt.id}
@@ -490,7 +491,7 @@ function StyleRow({
             style={({ pressed }) => [styles.style, { opacity: pressed ? 0.85 : 1, backgroundColor: colors.secondary }]}
             accessibilityRole="button"
             accessibilityLabel={`Browse ${tag}`}>
-            <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <PromptImage imageUrl={imageUrl} style={StyleSheet.absoluteFill} contentFit="cover" />
             {/* A fade to dark at the bottom, so the white label reads on any
                 picture. Layers rather than a gradient view, which would need a
                 native library. */}
