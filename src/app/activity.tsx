@@ -19,6 +19,7 @@ import { Button } from '@/components/button';
 import { FollowButton } from '@/components/follow-button';
 import { GoogleSignInButton } from '@/components/google-sign-in';
 import { Message } from '@/components/message';
+import { PromptImage } from '@/components/prompt-image';
 import { Screen, ScreenTitle } from '@/components/screen';
 import { FontSize, Fonts, MaxFontScale, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useActivitySeen, useMarkActivitySeen } from '@/hooks/use-activity';
@@ -205,8 +206,8 @@ function Row({ item, now, fresh }: { item: ActivityItem; now: number; fresh: boo
       {item.kind === 'follow' && <FollowBack item={item} />}
 
       {item.kind !== 'follow' && (
-        <Image
-          source={{ uri: item.prompt.imageUrl }}
+        <PromptImage
+          imageUrl={item.prompt.imageUrl}
           style={[styles.thumb, { backgroundColor: colors.muted }]}
           contentFit="cover"
           recyclingKey={item.prompt.id}

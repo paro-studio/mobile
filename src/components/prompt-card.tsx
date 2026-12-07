@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useRecyclingState } from '@shopify/flash-list';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -13,6 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { PromptImage } from '@/components/prompt-image';
 import { ToolBadge } from '@/components/tool-badge';
 import { Duration, FontSize, Fonts, Radius, Spacing, MaxFontScale } from '@/constants/theme';
 import { useCardLike } from '@/hooks/use-card-like';
@@ -81,8 +81,8 @@ export function PromptCard({ prompt, onPress }: { prompt: FeedPrompt; onPress?: 
         .filter(Boolean)
         .join(', ')}>
       <View>
-        <Image
-          source={{ uri: prompt.imageUrl }}
+        <PromptImage
+          imageUrl={prompt.imageUrl}
           style={[styles.image, { aspectRatio, backgroundColor: colors.secondary }]}
           contentFit="cover"
           transition={reduceMotion ? 0 : Duration.fast}
