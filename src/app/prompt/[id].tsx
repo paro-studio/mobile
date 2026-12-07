@@ -12,6 +12,7 @@ import { Button } from '@/components/button';
 import { FloatingBack } from '@/components/floating-back';
 import { IconButton } from '@/components/icon-button';
 import { PromptCard } from '@/components/prompt-card';
+import { PromptImage } from '@/components/prompt-image';
 import { ToolBadge } from '@/components/tool-badge';
 import { Duration, FontSize, Fonts, Radius, Spacing, TouchTarget, MaxFontScale } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -167,8 +168,9 @@ export default function PromptScreen() {
           onPress={openViewer}
           accessibilityRole="imagebutton"
           accessibilityLabel={`${prompt.title}, open image`}>
-          <Image
-            source={{ uri: prompt.imageUrl }}
+          <PromptImage
+            full
+            imageUrl={prompt.imageUrl}
             style={[
               styles.image,
               {

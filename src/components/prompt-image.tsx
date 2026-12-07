@@ -1,22 +1,29 @@
 import { Image, type ImageProps } from 'expo-image';
 import { useState } from 'react';
 
-import { promptThumbUrl } from '@/lib/prompt-thumb';
+import { promptImageCdnUrl, promptThumbUrl } from '@/lib/prompt-thumb';
 
-type Props = Omit<ImageProps, 'source'> & { imageUrl: string };
+type Props = Omit<ImageProps, 'source'> & {
+  imageUrl: string;
+  /** The full image, for the prompt screen, instead of the small copy. */
+  full?: boolean;
+};
 
 /**
- * A prompt's picture on a card or in a list: its small copy, about 640px,
- * instead of the full image of up to 2048px. Falls back to the full image
- * when the copy is missing, as it is for images from before copies were made,
- * so a card never shows a broken picture. The prompt page and the viewer use
- * the full image directly.
+ * A prompt's picture, from the Cloudflare image cache (images.parostudios.in).
+ * On a card or in a list it is the small copy, about 640px, instead of the
+ * full image of up to 2048px.
+ *
+ * If that fails, because the cache is down or an image from before small
+ * copies has none, it falls back to the full image straight from Supabase, so
+ * a picture never shows broken.
  */
-export function PromptImage({ imageUrl, onError, ...props }: Props) {
+export function PromptImage({ imageUrl, full = false, onError, ...props }: Props) {
   // Keyed by the image, so a recycled card showing another prompt starts from
-  // that prompt's small copy again.
+  // that prompt's first choice again.
   const [failedFor, setFailedFor] = useState<string | null>(null);
-  const uri = failedFor === imageUrl ? imageUrl : promptThumbUrl(imageUrl);
+  const first = promptImageCdnUrl(full ? imageUrl : promptThumbUrl(imageUrl));
+  const uri = failedFor === imageUrl ? imageUrl : first;
 
   return (
     <Image
