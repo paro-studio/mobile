@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { BecomeCreator } from '@/components/become-creator';
@@ -13,7 +13,7 @@ import { PostingTerms } from '@/components/posting-terms';
 import { PromptForm, type PromptFormValues } from '@/components/prompt-form';
 import { Screen, ScreenTitle } from '@/components/screen';
 import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
+import { profileQueryKey, useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import {
   createPrompt,
@@ -21,7 +21,7 @@ import {
   DailyLimitError,
   getUploadsLeft,
 } from '@/services/prompts';
-import { canPost } from '@/lib/creators';
+import { canPost, CREATOR_REFUSAL, isCreatorRefusal } from '@/lib/creators';
 import { clearDraft } from '@/lib/drafts';
 import { getLastTool, setLastTool } from '@/lib/last-tool';
 import { offerNotifications } from '@/lib/notifications';
@@ -40,6 +40,18 @@ import { deletePromptImage, ImageTooLargeError, uploadPromptImage } from '@/serv
 export default function CreateScreen() {
   const colors = useTheme();
   const { user, profile, profileError, refetchProfile } = useAuth();
+  const queryClient = useQueryClient();
+
+  // Being made a creator, or losing it, happens on the server while the app is
+  // open. The profile was loaded once per sign in, so a new creator kept seeing
+  // Apply until they restarted. Checking again each time the tab opens is one
+  // small request.
+  const userId = user?.id;
+  useFocusEffect(
+    useCallback(() => {
+      if (userId) void queryClient.invalidateQueries({ queryKey: profileQueryKey(userId) });
+    }, [queryClient, userId])
+  );
 
   return (
     <Screen>
@@ -131,6 +143,13 @@ function CreateForm({ userId, verified }: { userId: string; verified: boolean })
       console.warn('Post failed', JSON.stringify(error), error);
       // The daily limit and an oversized image are the user's to act on, so
       // their own message is shown. Anything else gets a plain one.
+      if (isCreatorRefusal(error)) {
+        // Load the account again, so the screen switches to Apply if posting
+        // really is off for it now.
+        void queryClient.invalidateQueries({ queryKey: profileQueryKey(userId) });
+        dialog.alert(CREATOR_REFUSAL.title, CREATOR_REFUSAL.body);
+        return;
+      }
       const explained = error instanceof DailyLimitError || error instanceof ImageTooLargeError;
       dialog.alert(
         error instanceof DailyLimitError ? 'Daily limit reached' : 'Could not post',
