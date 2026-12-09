@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { promptThumbPath, promptThumbUrl } from '../prompt-thumb';
+import { promptImageCdnUrl, promptThumbPath, promptThumbUrl } from '../prompt-thumb';
 
 const U = 'f1dfd48a-0520-4a46-8e2c-22b8825a39e6';
 const I = '4465f647-e5d3-41ca-bbbd-80b4f62b8a27';
@@ -25,5 +25,23 @@ describe('promptThumbUrl', () => {
 
   it('leaves images stored anywhere else alone', () => {
     expect(promptThumbUrl('https://picsum.photos/seed/a/800/1000')).toBe('https://picsum.photos/seed/a/800/1000');
+  });
+});
+
+describe('promptImageCdnUrl', () => {
+  const CDN = 'https://images.parostudios.in';
+
+  it.each([`${I}.webp`, `${I}.jpg`, `${I}.thumb.jpg`])('serves %s from the image cache, without the query', (name) => {
+    expect(promptImageCdnUrl(`${BASE}/${U}/${name}?v=1`)).toBe(`${CDN}/${U}/${name}`);
+  });
+
+  it("leaves anything that isn't a prompt image alone", () => {
+    for (const url of [
+      'https://picsum.photos/seed/a/800/1000',
+      `${BASE}/${U}/photo.jpg`,
+      `https://x.supabase.co/storage/v1/object/public/avatars/${U}/${I}.jpg`,
+    ]) {
+      expect(promptImageCdnUrl(url)).toBe(url);
+    }
   });
 });
