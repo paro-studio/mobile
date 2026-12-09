@@ -4,6 +4,15 @@ What changed in each release of the Paro app. The version is what people see
 in Settings; the build number goes up with every EAS build. Each entry doubles
 as the Play Store release notes.
 
+## 1.2.0 (build 14)
+
+- Faster feed and profiles that use much less data: cards show a small copy
+  of each image, and the full image opens on the prompt page
+- Images load from a cache close to you, so they appear quicker
+- Posting without creator access now says posting is for creators, instead
+  of asking you to check your connection, and creator access works without
+  restarting the app
+
 ## 1.1.1 (build 13)
 
 - Signing in with Google no longer fails with "code challenge does not match"
